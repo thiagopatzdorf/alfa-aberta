@@ -5,7 +5,7 @@ import { criarAcaso } from "./acaso.js";
 import { backtest } from "./backtest.js";
 import { sinaisDaEstrategia, chave, arred, validar } from "./estrategia.js";
 import { CATALOGO } from "./indicadores.js";
-import { maxDrawdown } from "./metricas.js";
+import { N_ATESTADO, quantizar, resumir, simularCPU } from "./montecarlo.js";
 import { aptidao, PADRAO, hash } from "./gerador.js";
 
 const pct = (lista, p) => { const v = [...lista].sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.floor(p * v.length))]; };
@@ -70,18 +70,27 @@ function walkForward(serie, est, cfg, A, janelas = 5, fracao = 0.7) {
 }
 
 // Monte Carlo das operações: reamostra a lista de operações (com reposição) e pula 10% ao acaso.
-function monteCarloOperacoes(rets, ddOriginal, A, n = 1000) {
-  const lucros = [], dds = [];
-  for (let s = 0; s < n; s++) {
-    let acum = 0; const eq = [];
-    for (let i = 0; i < rets.length; i++) { if (A.chance(0.1)) continue; acum += rets[Math.floor(A.real() * rets.length)]; eq.push(acum); }
-    lucros.push(acum); dds.push(maxDrawdown(eq));
-  }
-  const p5 = pct(lucros, 0.05), dd95 = pct(dds, 0.95);
-  return { nome: "monte_carlo_operacoes", titulo: "Monte Carlo das operações", passou: rets.length >= 10 && p5 > 0,
+// As contas são inteiras (montecarlo.js) para a GPU dar exatamente o mesmo número que a CPU.
+// `pronto` são as simulações já feitas por quem chamou (a GPU no trabalhador do navegador);
+// só valem se forem desta mesma entrada (semente, operações e quantidade), senão a CPU refaz.
+function monteCarloOperacoes(q, ddOriginal, semente, n, pronto) {
+  const usar = pronto && pronto.semente === semente && pronto.operacoes === q.length && pronto.lucros?.length === n;
+  const { lucros, dds } = usar ? pronto : simularCPU(q, semente, n);
+  const r = resumir(lucros, dds);
+  return { nome: "monte_carlo_operacoes", titulo: "Monte Carlo das operações", passou: q.length >= 10 && r.p5_inteiro > 0,
     regra: `${n} sequências reamostradas com 10% das operações puladas: o pior 5% ainda lucra`,
-    numeros: { lucro_p5_pct: r2(p5), lucro_mediano_pct: r2(mediana(lucros)), dd_p95_pct: r2(dd95), dd_original_pct: r2(ddOriginal) } };
+    numeros: { lucro_p5_pct: r.lucro_p5_pct, lucro_mediano_pct: r.lucro_mediano_pct, dd_p95_pct: r.dd_p95_pct, dd_original_pct: r2(ddOriginal) } };
 }
+
+// Entrada do Monte Carlo das operações de um atestado: os retornos quantizados e a semente,
+// para o trabalhador do navegador rodar as simulações na GPU antes de chamar atestar().
+export function entradaMonteCarlo(serie, est, pedido = {}) {
+  const cfg = { ...PADRAO, ...pedido };
+  const completo = backtest(serie, est, { custo_pct: cfg.custo_pct, slippage_pct: cfg.slippage_pct });
+  const { q, cabeI32 } = quantizar(completo.trades.map((t) => t.ret));
+  return { q, cabeI32, semente: sementeMonteCarlo(cfg.semente), n: N_ATESTADO, operacoes: q.length };
+}
+const sementeMonteCarlo = (semente) => (((semente * 2654435761) >>> 0) ^ 2) >>> 0;
 
 // Monte Carlo de reteste: custos e slippage piores e sinais perdidos ao acaso.
 function monteCarloReteste(serie, est, cfg, A, n = 150) {
@@ -140,7 +149,7 @@ function outrosMercados(est, cfg, outras) {
 }
 const pick = (m) => ({ operacoes: m.operacoes, lucro_pct: m.lucro_pct, fator_lucro: m.fator_lucro, dd_max_pct: m.dd_max_pct });
 
-export function atestar(serie, est, pedido = {}, outras = []) {
+export function atestar(serie, est, pedido = {}, outras = [], opcoes = {}) {
   validar(est);
   const cfg = { ...PADRAO, ...pedido };
   cfg.custos = { custo_pct: cfg.custo_pct, slippage_pct: cfg.slippage_pct };
@@ -151,7 +160,7 @@ export function atestar(serie, est, pedido = {}, outras = []) {
   const testes = [
     foraDaAmostra(serie, est, cfg, corte),
     walkForward(serie, est, cfg, criarAcaso(base ^ 1)),
-    monteCarloOperacoes(completo.trades.map((t) => t.ret), m.dd_max_pct, criarAcaso(base ^ 2)),
+    monteCarloOperacoes(quantizar(completo.trades.map((t) => t.ret)).q, m.dd_max_pct, sementeMonteCarlo(cfg.semente), N_ATESTADO, opcoes.monteCarlo),
     monteCarloReteste(serie, est, cfg, criarAcaso(base ^ 3)),
     estabilidadeParametros(serie, est, cfg, criarAcaso(base ^ 4), m),
     contraOAcaso(serie, est, cfg, criarAcaso(base ^ 5), m),

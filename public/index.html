@@ -2,223 +2,261 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alfa Aberta — gere, teste e destrua estratégias de trading</title>
-<meta name="description" content="Gerador de estratégias de trading por programação genética, com atestado de robustez. Grátis, aberto (MIT), no seu navegador ou no servidor, com API e MCP.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="encaminhar.js"></script>
+<title>Alfa Aberta — gere, destrua e ateste estratégias de trading</title>
+<meta name="description" content="Gerador de estratégias de trading por evolução genética, com atestado de robustez de A a E (fora da amostra, walk-forward, Monte Carlo, acaso). Grátis, aberto (AGPL-3.0), no seu navegador ou no servidor, com API e MCP. Exporta para Profit, MetaTrader, TradingView e Python.">
 <meta name="robots" content="index, follow">
-<meta name="color-scheme" content="dark light">
-<meta property="og:title" content="Alfa Aberta">
-<meta property="og:description" content="Gere, teste e destrua milhares de estratégias de trading. Grátis e aberto (MIT).">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0d10'/%3E%3Cpath d='M6 22 L12 14 L17 18 L26 8' stroke='%237d93ff' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0a0a09">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://alfa.genesisinnovation.io/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Alfa Aberta">
+<meta property="og:url" content="https://alfa.genesisinnovation.io/">
+<meta property="og:title" content="Alfa Aberta — quase todas morrem">
+<meta property="og:description" content="Milhares de estratégias nascem por evolução genética. Quase todas morrem fora da amostra. As que atravessam recebem um atestado, não uma promessa. Grátis e AGPL-3.0.">
+<meta property="og:image" content="https://alfa.genesisinnovation.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Milhares de pixels, cada um uma estratégia real; a maioria se apaga na região escura fora da amostra e poucas chegam ao fim em dourado.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Alfa Aberta — quase todas morrem">
+<meta name="twitter:description" content="Gerador de estratégias por evolução genética, com atestado de robustez. Grátis, aberto (AGPL-3.0), com API e MCP.">
+<meta name="twitter:image" content="https://alfa.genesisinnovation.io/og.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css">
-<script type="module" src="app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Roboto:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="marca.css">
+<link rel="stylesheet" href="abertura.css">
+<script type="module" src="abertura.js"></script>
 </head>
 <body>
-<a class="pular" href="#principal">Pular para o conteúdo</a>
+<a class="pular" href="#gere">Pular para o conteúdo</a>
 
-<header class="topo">
+<header class="topo-marca" id="topo">
   <div class="topo-in">
-    <a class="marca" href="#/" aria-label="Alfa Aberta, início">
-      <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect width="32" height="32" rx="7" class="marca-fundo"/><path d="M6 22 L12 14 L17 18 L26 8" class="marca-linha"/></svg>
-      <span>Alfa Aberta</span>
-      <span class="selo">MIT</span>
+    <a class="marca" href="/" aria-label="Alfa Aberta, início">
+      <svg class="pixel-marca" viewBox="0 0 22 22" aria-hidden="true"><rect class="m1" x="0" y="0" width="6" height="6"/><rect class="m2" x="8" y="0" width="6" height="6"/><rect class="vivo" x="16" y="0" width="6" height="6"/><rect class="m2" x="0" y="8" width="6" height="6"/><rect class="m3" x="8" y="8" width="6" height="6"/><rect class="m1" x="16" y="8" width="6" height="6"/><rect class="m3" x="0" y="16" width="6" height="6"/><rect class="m1" x="8" y="16" width="6" height="6"/><rect class="m2" x="16" y="16" width="6" height="6"/></svg>
+      <span class="marca-nome">Alfa <i>Aberta</i></span>
     </a>
     <nav class="navega" aria-label="Seções">
-      <a href="#/">Gerar</a>
-      <a href="#/banco">Banco</a>
-      <a href="#/agentes">Para agentes</a>
+      <a href="#gere">Gere</a><a href="#destrua">Destrua</a><a href="#atesta">Atesta</a><a href="#exporte">Exporte</a><a href="#agentes">Agentes</a><a href="#aberto">Aberto</a>
     </nav>
     <div class="topo-acoes">
-      <div class="modo" role="radiogroup" aria-label="Onde calcular">
-        <label><input type="radio" name="modo" value="local" checked><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1.5"/><path d="M5 13.5h6"/></svg>Seu computador</span></label>
-        <label><input type="radio" name="modo" value="servidor"><span><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="5" rx="1.2"/><rect x="2" y="9" width="12" height="5" rx="1.2"/><path d="M4.5 4.5h1M4.5 11.5h1"/></svg>Servidor</span></label>
-      </div>
       <div id="conta" class="conta" aria-live="polite"></div>
-      <button id="tema" class="icone" type="button" aria-label="Alternar tema claro/escuro" title="Tema">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/></svg>
-      </button>
+      <a class="botao-lab" href="app.html"><span><span class="longo">Abrir o </span>laboratório</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
     </div>
   </div>
 </header>
 
-<main id="principal" tabindex="-1">
-  <!-- Início: gerar, ver evoluir, banco -->
-  <div id="vista-inicio">
-    <section class="heroi" aria-labelledby="titulo">
-      <div class="heroi-in">
-        <div class="heroi-texto">
-          <p class="sobre"><span class="ponto-vivo" aria-hidden="true"></span>Programação genética + atestado de robustez</p>
-          <h1 id="titulo">Alfa Aberta</h1>
-          <p class="pitch">Gere, teste e destrua milhares de estratégias de trading. Grátis, aberto (MIT), no seu computador ou no nosso servidor, com API e MCP para o seu agente de IA.</p>
-        </div>
-        <ul class="heroi-fatos" aria-label="Como funciona">
-          <li><b>Determinístico</b><span>mesma semente e mesmas ilhas, mesmo banco, em qualquer máquina</span></li>
-          <li><b>Fora da amostra</b><span>os últimos dados nunca guiam a evolução</span></li>
-          <li><b>7 testes</b><span>walk-forward, Monte Carlo, acaso, vizinhos, outros mercados</span></li>
-          <li><b>Exporta</b><span>Python, Pine, MQL5 e NTSL (Profit)</span></li>
-        </ul>
-      </div>
-      <p class="aviso"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4.2M8 10.8v.6"/></svg>
-        Não é recomendação de investimento. Resultado passado não garante resultado futuro. Os testes de robustez reduzem o risco de sobreajuste (estratégia que decorou o passado), mas não o eliminam.</p>
-    </section>
-
-    <div class="area">
-      <aside class="painel config" aria-labelledby="t-config">
-        <form id="configurador" novalidate>
-          <div class="painel-cab"><h2 id="t-config">Configurar</h2><button type="button" class="link-btn" id="restaurar">padrões</button></div>
-
-          <fieldset class="bloco">
-            <legend>Série de preços</legend>
-            <div id="lista-series" class="series" role="radiogroup" aria-label="Série"></div>
-            <label class="enviar">
-              <input type="file" id="csv" accept=".csv,text/csv,text/plain">
-              <span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11"/></svg>Enviar CSV</span>
-              <small>data, abertura, máxima, mínima, fechamento (lido no seu navegador)</small>
-            </label>
-            <p id="csv-erro" class="erro-campo" role="alert" hidden></p>
-          </fieldset>
-
-          <fieldset class="bloco">
-            <legend>Direção</legend>
-            <div class="segmentado" role="radiogroup">
-              <label><input type="radio" name="direcao" value="ambas" checked><span>Ambas</span></label>
-              <label><input type="radio" name="direcao" value="compra"><span>Só compra</span></label>
-              <label><input type="radio" name="direcao" value="venda"><span>Só venda</span></label>
-              <label><input type="radio" name="direcao" value="livre"><span>Livre</span></label>
-            </div>
-          </fieldset>
-
-          <fieldset class="bloco">
-            <legend>Indicadores <button type="button" class="link-btn" id="todos-ind">todos</button></legend>
-            <div id="indicadores" class="fichas"></div>
-          </fieldset>
-
-          <fieldset class="bloco grade-campos">
-            <legend>Evolução</legend>
-            <label class="campo"><span>População</span><input type="number" name="populacao" min="10" max="5000" step="10" inputmode="numeric"></label>
-            <label class="campo"><span>Gerações</span><input type="number" name="geracoes" min="1" max="1000" inputmode="numeric"></label>
-            <label class="campo"><span>Ilhas</span><input type="number" name="ilhas" min="1" max="64" inputmode="numeric"></label>
-            <label class="campo"><span>Máx. condições</span><input type="number" name="max_condicoes" min="1" max="6" inputmode="numeric"></label>
-            <label class="campo"><span>Mín. operações</span><input type="number" name="min_operacoes" min="1" max="1000" inputmode="numeric"></label>
-            <label class="campo"><span>Semente</span><input type="number" name="semente" min="0" step="1" inputmode="numeric"></label>
-            <label class="campo largo"><span>Aptidão (o que a evolução persegue)</span>
-              <select name="aptidao">
-                <option value="retorno_dd">Retorno ÷ drawdown</option>
-                <option value="sharpe">Sharpe</option>
-                <option value="lucro">Lucro</option>
-                <option value="fator_lucro">Fator de lucro</option>
-                <option value="sqn">SQN</option>
-                <option value="estabilidade">Estabilidade (R² da curva)</option>
-              </select></label>
-            <label class="campo largo"><span>Dentro da amostra <output id="fis-saida">70%</output></span>
-              <input type="range" name="fracao_is" min="50" max="90" step="5" aria-describedby="fis-dica">
-              <small id="fis-dica">O resto fica guardado e só é olhado no fim.</small></label>
-          </fieldset>
-
-          <fieldset class="bloco grade-campos">
-            <legend>Custos por lado</legend>
-            <label class="campo"><span>Corretagem/taxa %</span><input type="number" name="custo_pct" min="0" max="5" step="0.01" inputmode="decimal"></label>
-            <label class="campo"><span>Slippage %</span><input type="number" name="slippage_pct" min="0" max="5" step="0.01" inputmode="decimal"></label>
-          </fieldset>
-
-          <div class="acao">
-            <p class="estimativa" id="estimativa"></p>
-            <button type="submit" class="primario grande" id="evoluir"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg><span>Evoluir</span></button>
-            <button type="button" class="secundario" id="cancelar" hidden>Cancelar</button>
-            <p class="nota">Mesma semente + mesmo número de ilhas = mesmo banco, em qualquer máquina, com qualquer número de núcleos. Cada ilha tem semente própria; os núcleos só decidem a velocidade.</p>
-          </div>
-        </form>
-      </aside>
-
-      <div class="palco">
-        <section class="painel evolucao" id="evolucao" aria-labelledby="t-evol">
-          <div class="painel-cab">
-            <h2 id="t-evol">Evolução</h2>
-            <span class="estado" id="estado-evol" aria-live="polite">parada</span>
-          </div>
-          <div class="placar" role="group" aria-label="Placar">
-            <div><span>Avaliadas</span><b id="p-avaliadas">0</b></div>
-            <div><span>Por segundo</span><b id="p-ritmo">—</b></div>
-            <div><span>Geração</span><b id="p-geracao">—</b></div>
-            <div><span>Tempo</span><b id="p-tempo">—</b></div>
-            <div><span>Núcleos</span><b id="p-nucleos">—</b></div>
-          </div>
-          <div class="evol-grade">
-            <figure class="nuvem">
-              <figcaption>
-                <span>Cada ponto é uma estratégia avaliada (<b id="n-pontos">0</b>)</span>
-                <span class="legenda"><i class="lg novo"></i>recém-avaliada <i class="lg velho"></i>descartada <i class="lg dentro"></i>banco, dentro <i class="lg fora"></i>banco, fora da amostra</span>
-              </figcaption>
-              <canvas id="dispersao" role="img" aria-label="Nuvem de estratégias avaliadas: drawdown máximo no eixo x, lucro dentro da amostra no eixo y"></canvas>
-            </figure>
-            <div class="lado">
-              <figure class="aptidao">
-                <figcaption>Melhor aptidão por geração</figcaption>
-                <canvas id="g-aptidao" role="img" aria-label="Melhor aptidão por geração"></canvas>
-              </figure>
-              <div class="ilhas" id="ilhas" aria-label="Progresso por ilha"></div>
-            </div>
-          </div>
-          <p id="evol-msg" class="msg" role="status" hidden></p>
-        </section>
-
-        <section class="painel banco" id="banco" aria-labelledby="t-banco">
-          <div class="painel-cab">
-            <h2 id="t-banco">Banco de estratégias</h2>
-            <label class="chave"><input type="checkbox" id="so-fora"><span>só as que lucraram fora da amostra</span></label>
-          </div>
-          <p class="sub" id="banco-sub">Rode uma evolução para encher o banco. As melhores de todas as ilhas, sem repetir comportamento, medidas fora da amostra só aqui no fim.</p>
-          <div class="tabela-rolo" tabindex="0" aria-label="Tabela do banco (role para os lados no celular)">
-            <table class="tabela" id="tabela-banco">
-              <thead>
-                <tr class="grupo"><th colspan="3"></th><th colspan="3" class="g-dentro">Dentro da amostra</th><th colspan="3" class="g-fora">Fora da amostra</th><th></th></tr>
-                <tr id="cab-banco"></tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </section>
+<main>
+  <!-- Abertura: a arte é o motor rodando de verdade (vida.js), não decoração. -->
+  <section class="abertura" aria-labelledby="titulo">
+    <div class="campo" id="campo">
+      <canvas id="campo-vida" role="img" aria-label="Cada pixel é uma estratégia real avaliada agora no seu navegador sobre o Bitcoin em barras de 4 horas. Ela percorre a própria curva de capital, da esquerda para a direita. A maioria se apaga ainda dentro da amostra ou ao entrar na região escura, fora da amostra; as que sobrevivem ficam douradas."></canvas>
+      <div class="campo-regioes" aria-hidden="true">
+        <span class="regiao dentro">Dentro da amostra <small>a evolução vê</small></span>
+        <span class="regiao fora">Fora da amostra <small>ninguém viu</small></span>
+        <span class="corte-linha"><b id="corte-data">—</b></span>
+        <span class="eixo-anos" id="eixo-anos"></span>
       </div>
     </div>
 
-    <section class="agentes" id="agentes" aria-labelledby="t-agentes">
-      <div class="agentes-in">
-        <div class="agentes-texto">
-          <p class="sobre">API REST e MCP</p>
-          <h2 id="t-agentes">Para agentes</h2>
-          <p>O seu agente de IA (Claude, ChatGPT ou qualquer cliente MCP) pede a evolução, o atestado e a exportação pelo mesmo motor desta página. Nada de raspar tela.</p>
-          <dl class="endpoint"><dt>MCP</dt><dd><code id="url-mcp">https://…/mcp</code><button type="button" class="mini" data-copiar="#url-mcp">Copiar</button></dd>
-            <dt>REST</dt><dd><code id="url-api">https://…/api</code><button type="button" class="mini" data-copiar="#url-api">Copiar</button></dd></dl>
-          <div id="chave-api" class="chave-api"></div>
-        </div>
-        <div class="agentes-codigo">
-          <div class="abas" role="tablist" aria-label="Exemplos">
-            <button role="tab" aria-selected="true" aria-controls="ex-curl" id="ab-curl">curl</button>
-            <button role="tab" aria-selected="false" aria-controls="ex-claude" id="ab-claude" tabindex="-1">Claude</button>
-            <button role="tab" aria-selected="false" aria-controls="ex-chatgpt" id="ab-chatgpt" tabindex="-1">ChatGPT</button>
-          </div>
-          <div class="codigo" role="tabpanel" id="ex-curl" aria-labelledby="ab-curl"><button type="button" class="mini copiar">Copiar</button><pre><code></code></pre></div>
-          <div class="codigo" role="tabpanel" id="ex-claude" aria-labelledby="ab-claude" hidden><button type="button" class="mini copiar">Copiar</button><pre><code></code></pre></div>
-          <div class="codigo" role="tabpanel" id="ex-chatgpt" aria-labelledby="ab-chatgpt" hidden><button type="button" class="mini copiar">Copiar</button><pre><code></code></pre></div>
-        </div>
+    <div class="abertura-texto">
+      <p class="sobretitulo">Alfa Aberta · gerador de estratégias de trading · grátis e AGPL-3.0</p>
+      <h1 id="titulo"><span class="linha">Quase todas</span> <span class="linha"><em>morrem.</em></span></h1>
+      <p class="lide">Cada pixel é uma estratégia real, nascida agora no seu navegador e testada em sete anos de Bitcoin. A evolução só enxerga a parte clara. Na escura, fora da amostra, a maioria some. As que atravessam recebem um atestado, não uma promessa.</p>
+      <div class="abertura-acoes">
+        <a class="botao grande" href="app.html">Abrir o laboratório <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        <a class="botao fantasma" href="#gere">Como funciona</a>
       </div>
-    </section>
-  </div>
+    </div>
 
-  <!-- Detalhe de uma estratégia (do banco ou de um link verificável) -->
-  <div id="vista-estrategia" hidden></div>
+    <aside class="placar-vivo" aria-label="Placar desta rodada" aria-live="off">
+      <p class="placar-estado"><i class="pulso" aria-hidden="true"></i><span id="estado-vivo">carregando o Bitcoin</span></p>
+      <dl>
+        <div><dt>nascidas</dt><dd id="v-nascidas">0</dd></div>
+        <div><dt>morreram dentro</dt><dd id="v-dentro">—</dd></div>
+        <div><dt>morreram fora</dt><dd id="v-fora">—</dd></div>
+        <div class="ouro"><dt>sobreviveram</dt><dd id="v-vivas">—</dd></div>
+      </dl>
+      <p class="placar-nota" id="v-nota">BTCUSDT · 4 h · semente 42 · 4 ilhas</p>
+    </aside>
+  </section>
+
+  <!-- 01 Gere -->
+  <section class="capitulo" id="gere" aria-labelledby="t-gere">
+    <header class="cap-cab revelar">
+      <p class="cap-num">01</p>
+      <h2 id="t-gere">Gere <em>milhares</em> de regras.</h2>
+    </header>
+    <div class="cap-grade">
+      <div class="cap-texto revelar">
+        <p class="grande">O gerador é burro de propósito. Ele sorteia condições sobre onze indicadores, muta, cruza e joga fora. Quem decide é o avaliador: um backtest exato, com custo e slippage contra você.</p>
+        <p>A população vive em ilhas, cada uma com a própria semente. Mesma semente e mesmo número de ilhas dão o mesmo banco em qualquer máquina, com qualquer número de núcleos. Os núcleos só decidem a velocidade.</p>
+      </div>
+      <figure class="genoma revelar" aria-labelledby="genoma-leg">
+        <figcaption id="genoma-leg"><span>uma sobrevivente desta rodada</span><b id="genoma-id">—</b></figcaption>
+        <p class="genoma-regra" id="genoma-regra">Esperando a primeira sobrevivente…</p>
+        <pre class="genoma-dna" id="genoma-dna" aria-label="A mesma regra como dado (JSON)"></pre>
+      </figure>
+    </div>
+    <ul class="fatos revelar" aria-label="Números do gerador">
+      <li><b>11</b><span>indicadores: médias, Bollinger, IFR, estocástico, CCI, ROC, MACD, máximas e mínimas</span></li>
+      <li><b id="f-ritmo">—</b><span>estratégias avaliadas por segundo neste navegador, agora, num núcleo só (cada uma passa por dois ou três backtests)</span></li>
+      <li><b>0</b><span>linhas de código de terceiros: motor escrito do zero, em sala limpa</span></li>
+    </ul>
+  </section>
+
+  <!-- 02 Destrua -->
+  <section class="capitulo escuro" id="destrua" aria-labelledby="t-destrua">
+    <header class="cap-cab revelar">
+      <p class="cap-num">02</p>
+      <h2 id="t-destrua">Depois, <em>destrua</em>.</h2>
+    </header>
+    <div class="destrua-grade">
+      <div class="numero-grande revelar" aria-live="polite">
+        <span class="ng-valor" id="d-pct">—</span>
+        <span class="ng-rotulo" id="d-rotulo">das estratégias avaliadas nesta página não sobreviveram.</span>
+      </div>
+      <div class="cap-texto revelar">
+        <p class="grande">Os últimos 30% da série ficam trancados. A evolução nunca olha para eles. Só no fim cada regra é solta ali, às cegas, como seria no mercado de amanhã.</p>
+        <p>Um teste do projeto embaralha o preço depois do corte e exige o mesmo banco. Ele já pegou dois vazamentos reais do futuro para o passado, na primeira versão. Regra que sobrevive no claro e morre no escuro tinha decorado o passado.</p>
+      </div>
+    </div>
+    <figure class="mosaico revelar">
+      <canvas id="mosaico" role="img" aria-label="Uma célula por estratégia avaliada nesta rodada, na ordem em que nasceram: cinza escuro morreu dentro da amostra, cinza claro morreu fora, dourado sobreviveu."></canvas>
+      <figcaption class="mosaico-leg">
+        <span><i class="q dentro"></i>morreu dentro da amostra <b id="m-dentro">—</b></span>
+        <span><i class="q fora"></i>passou dentro, morreu fora <b id="m-fora">—</b></span>
+        <span><i class="q viva"></i>sobreviveu fora <b id="m-vivas">—</b></span>
+      </figcaption>
+    </figure>
+    <p class="nota-regra revelar">Sobreviver aqui é a regra do primeiro teste do atestado: lucro &gt; 0, fator de lucro ≥ 1,1 e pelo menos <span id="m-minimo">6</span> operações no trecho que a evolução nunca viu.</p>
+  </section>
+
+  <!-- 03 Atesta -->
+  <section class="capitulo" id="atesta" aria-labelledby="t-atesta">
+    <header class="cap-cab revelar">
+      <p class="cap-num">03</p>
+      <h2 id="t-atesta">Um <em>atestado</em>, não uma promessa.</h2>
+    </header>
+    <div class="atesta-grade">
+      <div class="selo-caixa revelar">
+        <svg class="selo-anel" viewBox="0 0 200 200" aria-hidden="true">
+          <defs><path id="anel" d="M100,100 m-82,0 a82,82 0 1,1 164,0 a82,82 0 1,1 -164,0"/></defs>
+          <text><textPath href="#anel" startOffset="0">ATESTADO DE ROBUSTEZ · ALFA ABERTA · SEMENTE 42 · NÃO É PROMESSA · </textPath></text>
+        </svg>
+        <div class="selo-letra" id="selo-letra" role="img" aria-label="Nota ainda sendo calculada">·</div>
+        <p class="selo-leg" id="selo-leg">o atestado da melhor sobrevivente está sendo calculado no seu navegador</p>
+      </div>
+      <div class="atesta-texto revelar">
+        <p class="grande">Cada estratégia do banco pode ser posta contra sete testes. Cada teste traz a própria regra de aprovação escrita no resultado. A nota é só a contagem.</p>
+        <ol class="escala" aria-label="Escala da nota">
+          <li><b>A</b><span>todos</span></li><li><b>B</b><span>≥ 80%</span></li><li><b>C</b><span>≥ 60%</span></li><li><b>D</b><span>≥ 40%</span></li><li><b>E</b><span>abaixo</span></li>
+        </ol>
+      </div>
+    </div>
+    <ol class="testes-lista" id="testes-lista">
+      <li class="revelar" data-teste="fora_da_amostra"><span class="t-n">1</span><div><h3>Fora da amostra</h3><p>lucro &gt; 0, fator de lucro ≥ 1,1 e operações suficientes nos 30% finais, nunca usados na evolução</p></div><span class="t-estado">—</span></li>
+      <li class="revelar" data-teste="walk_forward"><span class="t-n">2</span><div><h3>Walk-forward</h3><p>5 janelas reotimizadas e operadas às cegas: ≥ 60% delas lucrativas, soma &gt; 0 e eficiência (anual fora ÷ anual dentro) ≥ 0,4</p></div><span class="t-estado">—</span></li>
+      <li class="revelar" data-teste="monte_carlo_operacoes"><span class="t-n">3</span><div><h3>Monte Carlo das operações</h3><p>1.000 sequências reamostradas com 10% das operações puladas: o pior 5% ainda lucra</p></div><span class="t-estado">—</span></li>
+      <li class="revelar" data-teste="monte_carlo_reteste"><span class="t-n">4</span><div><h3>Custos piores e sinais perdidos</h3><p>150 retestes com custo até 2×, slippage até 3× e 10% dos sinais perdidos: ≥ 80% lucrativos</p></div><span class="t-estado">—</span></li>
+      <li class="revelar" data-teste="estabilidade_parametros"><span class="t-n">5</span><div><h3>Parâmetros vizinhos</h3><p>150 variações de ±20% em todos os parâmetros: ≥ 70% lucrativas e retorno/DD mediano ≥ metade do original</p></div><span class="t-estado">—</span></li>
+      <li class="revelar" data-teste="contra_o_acaso"><span class="t-n">6</span><div><h3>Contra entradas aleatórias</h3><p>300 estratégias com as mesmas saídas e o mesmo número de sinais em barras sorteadas: menos de 5% delas lucram tanto (p &lt; 0,05)</p></div><span class="t-estado">—</span></li>
+      <li class="revelar" data-teste="outros_mercados"><span class="t-n">7</span><div><h3>Outros mercados</h3><p>a mesma regra, sem mudar nada, nas outras séries do mesmo mercado: ≥ metade lucrativas</p></div><span class="t-estado neutro">no laboratório</span></li>
+    </ol>
+    <p class="nota-regra revelar">Nesta página o atestado roda seis testes sobre o BTC. O sétimo carrega ETH e SOL e roda no laboratório. Nota alta não é previsão: é a regra resistindo ao que tentamos para derrubá-la.</p>
+  </section>
+
+  <!-- 04 Exporte -->
+  <section class="capitulo" id="exporte" aria-labelledby="t-exporte">
+    <header class="cap-cab revelar">
+      <p class="cap-num">04</p>
+      <h2 id="t-exporte">Leve para <em>onde você opera</em>.</h2>
+    </header>
+    <div class="exporte-grade">
+      <ul class="plataformas revelar" role="tablist" aria-label="Plataforma">
+        <li><button role="tab" aria-selected="true" aria-controls="codigo-exp" data-formato="ntsl"><b>Profit</b><span>NTSL · Nelogica</span></button></li>
+        <li><button role="tab" aria-selected="false" aria-controls="codigo-exp" data-formato="mql5" tabindex="-1"><b>MetaTrader 5</b><span>MQL5 · Expert Advisor</span></button></li>
+        <li><button role="tab" aria-selected="false" aria-controls="codigo-exp" data-formato="pine" tabindex="-1"><b>TradingView</b><span>Pine Script v6</span></button></li>
+        <li><button role="tab" aria-selected="false" aria-controls="codigo-exp" data-formato="python" tabindex="-1"><b>Python</b><span>reproduz o motor · paridade testada</span></button></li>
+      </ul>
+      <div class="janela revelar">
+        <div class="janela-barra"><span class="janela-pontos" aria-hidden="true"><i></i><i></i><i></i></span><span id="exp-arquivo">—</span><button type="button" class="mini" id="exp-copiar">Copiar</button></div>
+        <pre class="janela-codigo" id="codigo-exp" role="tabpanel" tabindex="0"><code>Esperando a primeira sobrevivente desta rodada…</code></pre>
+      </div>
+    </div>
+    <p class="nota-regra revelar">Este é o código da sobrevivente acima, gerado agora pelo mesmo motor. O Python é comparado operação por operação com o motor nos testes do projeto. Pine, MQL5 e NTSL são gerados de forma determinística, mas ainda não foram compilados nas plataformas: cada arquivo avisa isso no topo.</p>
+  </section>
+
+  <!-- 05 Para agentes -->
+  <section class="capitulo escuro" id="agentes" aria-labelledby="t-agentes">
+    <header class="cap-cab revelar">
+      <p class="cap-num">05</p>
+      <h2 id="t-agentes">Seu agente <em>também</em> evolui.</h2>
+    </header>
+    <div class="agentes-grade">
+      <div class="cap-texto revelar">
+        <p class="grande">Claude, ChatGPT ou qualquer cliente MCP pede a evolução, o atestado e a exportação pelo mesmo motor desta página. Nada de raspar tela.</p>
+        <dl class="endereco">
+          <dt>MCP</dt><dd><code id="end-mcp">https://alfa.genesisinnovation.io/mcp</code><button type="button" class="mini" data-copiar="#end-mcp">Copiar</button></dd>
+          <dt>REST</dt><dd><code id="end-api">https://alfa.genesisinnovation.io/api</code><button type="button" class="mini" data-copiar="#end-api">Copiar</button></dd>
+        </dl>
+        <ul class="ferramentas" aria-label="Ferramentas do MCP">
+          <li>alfa_series</li><li>alfa_evoluir</li><li>alfa_atestar</li><li>alfa_backtest</li><li>alfa_tarefa</li><li>alfa_exportar</li>
+        </ul>
+        <div class="agentes-login" id="agentes-login"></div>
+      </div>
+      <div class="janela revelar">
+        <div class="janela-barra"><span class="janela-pontos" aria-hidden="true"><i></i><i></i><i></i></span><span>terminal</span><button type="button" class="mini" id="curl-copiar">Copiar</button></div>
+        <pre class="janela-codigo" id="curl"><code></code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 Aberto -->
+  <section class="capitulo" id="aberto" aria-labelledby="t-aberto">
+    <header class="cap-cab revelar">
+      <p class="cap-num">06</p>
+      <h2 id="t-aberto">Aberto. <em>Não confie, confira.</em></h2>
+    </header>
+    <div class="aberto-grade">
+      <a class="repo revelar" href="https://github.com/thiagopatzdorf/alfa-aberta" rel="noopener">
+        <svg class="repo-marca" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C5.923 1 1 5.923 1 12c0 4.867 3.149 8.979 7.521 10.436.55.096.756-.233.756-.522 0-.262-.013-1.128-.013-2.049-2.764.509-3.479-.674-3.699-1.292-.124-.317-.66-1.293-1.127-1.554-.385-.207-.936-.715-.014-.729.866-.014 1.485.797 1.691 1.128.99 1.663 2.571 1.196 3.204.907.096-.715.385-1.196.701-1.471-2.448-.275-5.005-1.224-5.005-5.432 0-1.196.426-2.186 1.128-2.956-.111-.275-.496-1.402.11-2.915 0 0 .921-.288 3.024 1.128a10.193 10.193 0 0 1 2.75-.371c.936 0 1.871.123 2.75.371 2.104-1.43 3.025-1.128 3.025-1.128.605 1.513.221 2.64.111 2.915.701.77 1.127 1.747 1.127 2.956 0 4.222-2.571 5.157-5.019 5.432.399.344.743 1.004.743 2.035 0 1.471-.014 2.654-.014 3.025 0 .289.206.632.756.522C19.851 20.979 23 16.854 23 12c0-6.077-4.922-11-11-11Z"/></svg>
+        <span class="repo-nome">thiagopatzdorf/<b>alfa-aberta</b></span>
+        <span class="repo-licenca">Licença AGPL-3.0</span>
+        <span class="repo-ir">Ver o código <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+      </a>
+      <ul class="principios revelar">
+        <li><b>Um motor só.</b> O mesmo código roda no seu navegador, em Web Workers, e no servidor, em threads. Há teste de que os dois dão o mesmo banco.</li>
+        <li><b>Link que se confere.</b> O atestado vira um link com a regra, a série, a semente e os custos. Quem abre refaz o cálculo no próprio navegador.</li>
+        <li><b>Seu computador, sem limite.</b> No modo navegador nada sai da sua máquina, nem o CSV que você enviar.</li>
+        <li><b>Dados públicos.</b> Binance (arquivos públicos) e B3 (série histórica COTAHIST).</li>
+      </ul>
+    </div>
+    <p class="reproduzir revelar">Quer ver esta mesma rodada com os seus olhos? <a id="link-reproduzir" href="app.html#/experimento?serie=BTCUSDT-4h&amp;populacao=60&amp;geracoes=10&amp;ilhas=4&amp;semente=42">Abra o laboratório com a semente 42 e 4 ilhas</a>: o banco volta igual.</p>
+  </section>
+
+  <!-- CTA -->
+  <section class="final" id="laboratorio" aria-labelledby="t-final">
+    <a class="final-link" href="app.html">
+      <span class="final-sobre">grátis · sem cadastro · no seu computador</span>
+      <span class="final-titulo" id="t-final">Abrir o <em>laboratório</em><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span>
+    </a>
+  </section>
 </main>
 
-<footer class="rodape">
+<footer class="rodape-marca">
   <div class="rodape-in">
-    <div>
-      <b>Alfa Aberta</b> · licença MIT · <a href="https://github.com/thiagopatzdorf/alfa-aberta" rel="noopener">código-fonte</a>
+    <p class="aviso-sobrio"><b>Não é recomendação de investimento.</b> O Alfa Aberta não executa ordens, não dá sinal de compra ou venda e não promete lucro. Resultado passado não garante resultado futuro. Os testes de robustez reduzem o risco de sobreajuste (a estratégia que decorou o passado), mas não o eliminam.</p>
+    <div class="rodape-linhas">
+      <span><b>Alfa Aberta</b> · licença AGPL-3.0 · <a href="https://github.com/thiagopatzdorf/alfa-aberta" rel="noopener">código-fonte</a></span>
+      <span>Dados: <a href="https://data.binance.vision" rel="noopener">Binance</a> e <a href="https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/market-data/historico/mercado-a-vista/cotacoes-historicas/" rel="noopener">B3 COTAHIST</a></span>
+      <span>feito pela <a href="https://genesisinnovation.io" rel="noopener">Genesis</a></span>
     </div>
-    <div>Dados: <a href="https://data.binance.vision" rel="noopener">Binance (dados públicos)</a> e <a href="https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/market-data/historico/mercado-a-vista/cotacoes-historicas/" rel="noopener">B3 COTAHIST</a></div>
-    <div>feito pela <a href="https://genesisinnovation.io" rel="noopener">Genesis</a></div>
   </div>
 </footer>
 </body>

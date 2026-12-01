@@ -138,7 +138,7 @@ test("todo_arquivo_comeca_com_cabecalho_mit_descricao_e_json_da_estrategia", () 
   for (const f of Object.keys(FORMATOS)) {
     const { codigo } = exportar(est, f);
     const topo = codigo.split("\n").slice(0, 15).join("\n");
-    assert.match(topo, /Alfa Aberta \(licença MIT\)/, f);
+    assert.match(topo, /Alfa Aberta \(licença AGPL-3.0\)/, f);
     assert.ok(topo.includes(json), `${f} sem o JSON da estratégia no cabeçalho`);
     assert.ok(topo.includes("MACD(12, 26)"), `${f} sem a descrição`);
   }
@@ -184,7 +184,28 @@ test("ntsl_tem_ordens_do_profit_indicadores_a_mao_e_os_valores_da_estrategia", (
   assert.match(codigo, /compra := False;/); // direção só venda
   assert.ok(codigo.trimEnd().endsWith("end;"));
   assert.ok(avisos.some((a) => /não compilado/.test(a)));
-  assert.ok(avisos.some((a) => /não conferidos/.test(a)));
+  assert.ok(avisos.some((a) => /Manual NTSL oficial/.test(a)));
+  assert.ok(avisos.some((a) => /CurrentBar começa em 0 ou em 1/.test(a)));
+});
+
+// Manual NTSL oficial da Nelogica (v4.7): Round devolve Integer e estoura com preço × 1.000.000 do mini-índice;
+// o nome da função de valor absoluto é ABS. Só entram no NTSL nomes conferidos no manual.
+const NTSL_CONFERIDOS = new Set(["CurrentBar", "Floor", "Max", "Min", "ABS", "Sqrt", "BuyPrice", "SellPrice", "IsBought", "IsSold",
+  "BuyAtMarket", "SellShortAtMarket", "ClosePosition", "BuyToCoverAtMarket", "BuyToCoverStop", "BuyToCoverLimit",
+  "SellToCoverAtMarket", "SellToCoverStop", "SellToCoverLimit"]);
+
+test("ntsl_nao_usa_round_que_devolve_inteiro_nem_funcao_fora_do_manual_oficial", () => {
+  const A = criarAcaso(2026);
+  const s = lerCsv(readFileSync(new URL("../public/dados/PETR4-1d.csv", import.meta.url), "utf8"));
+  for (let k = 0; k < 25; k++) {
+    const codigo = exportar(sortearEstrategia(A, s, { ...PADRAO, direcao: "livre", max_condicoes: 3 }), "ntsl").codigo
+      .split("\n").map((l) => l.replace(/\/\/.*$/, "")).join("\n");
+    assert.doesNotMatch(codigo, /\bRound\s*\(/);
+    for (const [, nome] of codigo.matchAll(/\b([A-Z][A-Za-z]+)\s*\(/g)) {
+      if (["StopAtr", "AlvoAtr", "BarrasMax", "Inverter", "AtrPeriodo"].includes(nome)) continue; // inputs da estratégia
+      assert.ok(NTSL_CONFERIDOS.has(nome), `função fora do manual NTSL: ${nome}`);
+    }
+  }
 });
 
 test("estrategia_invalida_e_recusada_antes_de_gerar_codigo", () => {

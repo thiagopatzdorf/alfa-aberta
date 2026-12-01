@@ -16,10 +16,13 @@ import * as oauth from "./oauth.js";
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
 const TIPOS = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".csv": "text/csv; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp",
-  ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".woff2": "font/woff2", ".ico": "image/x-icon", ".mp4": "video/mp4" };
+  ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".woff2": "font/woff2", ".ico": "image/x-icon", ".mp4": "video/mp4",
+  ".wasm": "application/wasm" };
 const CORPO_MAX = 12 * 1024 * 1024; // CSV de quem entrou vai até 10 MB
+// 'wasm-unsafe-eval' libera só compilar WebAssembly (o núcleo do motor, public/motor/nucleo.wasm, servido daqui):
+// eval, script em linha e script de fora continuam barrados. Sem ele o navegador recusa o núcleo e o motor JS segue sozinho.
 const SEGURANCA = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "DENY",
-  "content-security-policy": "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" };
+  "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" };
 
 const json = (rs, status, corpo, extra = {}) => { rs.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...SEGURANCA, ...extra }); rs.end(JSON.stringify(corpo)); };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, mcp-session-id", "access-control-allow-methods": "GET, POST, OPTIONS" };
@@ -52,7 +55,7 @@ async function estatico(rq, rs) {
   } catch { json(rs, 404, { erro: "não encontrado" }); }
 }
 
-export function criarServidor(env = {}, pool = new Pool(+env.ALFA_THREADS || undefined)) {
+export function criarServidor(env = {}, pool = new Pool(+env.ALFA_THREADS || undefined), identidade = oauth.identidade, provar = fetch) {
   const tarefas = new Tarefas(pool);
   const base = (rq) => env.BASE_URL || `https://${rq.headers.host}`;
   const srv = http.createServer(async (rq, rs) => {
@@ -70,7 +73,10 @@ export function criarServidor(env = {}, pool = new Pool(+env.ALFA_THREADS || und
         if (!r || (Array.isArray(r) && !r.length)) { rs.writeHead(202, CORS); return rs.end(); }
         return json(rs, 200, r, CORS);
       }
-      if (url.pathname === "/api/eu") return json(rs, 200, { logado: Boolean(eu.email), email: eu.email, limites: eu.peso, login_disponivel: oauth.configurado(env),
+      // LOGIN_*=auto: a prova roda (com cache) antes de responder quem pode entrar.
+      if (url.pathname === "/api/eu" || url.pathname.startsWith("/entrar/"))
+        for (const p of Object.keys(oauth.PROVEDORES)) if (env[`LOGIN_${p.toUpperCase()}`] === "auto" && p === "google") await oauth.provarRetorno(env, base(rq), p, provar);
+      if (url.pathname === "/api/eu") return json(rs, 200, { logado: Boolean(eu.email), email: eu.email, limites: eu.peso, login_disponivel: oauth.disponiveis(env).length > 0, login_provedores: oauth.disponiveis(env),
         chave_api: eu.email ? chaveApi(env.SESSAO_SEGREDO, eu.email) : null, versao: VERSAO, threads: pool.tamanho }, CORS);
       if (url.pathname === "/api/series" && rq.method === "GET") return json(rs, 200, await OPS[0].fn({}, ctx), { ...CORS, "cache-control": "public, max-age=3600" });
       const tarefa = url.pathname.match(/^\/api\/tarefas\/([\w-]{6,40})$/);
@@ -81,17 +87,25 @@ export function criarServidor(env = {}, pool = new Pool(+env.ALFA_THREADS || und
         return json(rs, 200, await op.fn(await lerCorpo(rq), ctx), CORS);
       }
 
-      if (url.pathname === "/entrar/google") {
-        if (!oauth.configurado(env)) return json(rs, 503, { erro: "login com Google não configurado neste servidor" });
-        const { url: destino, cookie } = oauth.iniciar(env, base(rq));
+      const entrar = url.pathname.match(/^\/entrar\/(google|github)$/);
+      if (entrar) {
+        const prov = entrar[1];
+        if (!oauth.configurado(env, prov)) return json(rs, 503, { erro: `login com ${prov} não configurado neste servidor` });
+        const { url: destino, cookie } = oauth.iniciar(env, base(rq), prov);
         rs.writeHead(302, { location: destino, "set-cookie": `alfa_oauth=${cookie}; Path=/entrar; HttpOnly; Secure; SameSite=Lax; Max-Age=600` });
         return rs.end();
       }
-      if (url.pathname === "/entrar/google/retorno") {
-        const [estado, verif] = String(cookies(rq.headers.cookie).alfa_oauth || "").split(".");
-        if (!estado || estado !== url.searchParams.get("state")) return json(rs, 400, { erro: "login expirado ou de outra aba; tente de novo" });
-        const email = await oauth.identidade(env, base(rq), url.searchParams.get("code") || "", verif);
-        rs.writeHead(302, { location: "/#conta", "set-cookie": [`alfa_sessao=${criarSessao(env.SESSAO_SEGREDO, email)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 86400}`,
+      const volta = url.pathname.match(/^\/entrar\/(google|github)\/retorno$/);
+      if (volta) {
+        const prov = volta[1];
+        const [provCookie, estado, verif] = String(cookies(rq.headers.cookie).alfa_oauth || "").split(".");
+        // O estado amarra o retorno à aba que pediu o login (CSRF) e ao provedor que foi chamado.
+        if (!oauth.configurado(env, prov) || provCookie !== prov || !estado || estado !== url.searchParams.get("state"))
+          return json(rs, 400, { erro: "login expirado ou de outra aba; tente de novo" });
+        let email;
+        try { email = await identidade(env, base(rq), prov, url.searchParams.get("code") || "", verif); }
+        catch (e) { return json(rs, 401, { erro: e.message }); }
+        rs.writeHead(302, { location: "/app.html#conta", "set-cookie": [`alfa_sessao=${criarSessao(env.SESSAO_SEGREDO, email)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 86400}`,
           "alfa_oauth=; Path=/entrar; Max-Age=0"] });
         return rs.end();
       }

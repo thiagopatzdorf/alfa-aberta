@@ -83,10 +83,96 @@ test("pagina_e_dados_sao_servidos_com_cabecalhos_de_seguranca", async () => {
   assert.match(r.headers.get("content-security-policy"), /frame-ancestors 'none'/);
 });
 
-test("login_google_desligado_por_configuracao_some_mesmo_com_credenciais", async () => {
-  const { configurado } = await import("../src/oauth.js");
-  const cred = { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s", SESSAO_SEGREDO: "x" };
-  assert.equal(configurado(cred), true);
-  assert.equal(configurado({ ...cred, LOGIN_GOOGLE: "desligado" }), false);
-  assert.equal(configurado({ GOOGLE_CLIENT_ID: "id", SESSAO_SEGREDO: "x" }), false);
+test("nucleo_wasm_e_servido_com_o_tipo_certo_e_a_csp_deixa_o_navegador_compilar", async () => {
+  // Sem 'wasm-unsafe-eval' o navegador recusa o núcleo em silêncio e o motor fica no JS, mais lento.
+  const r = await fetch(`${base}/motor/nucleo.wasm`);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "application/wasm");
+  assert.deepEqual([...new Uint8Array(await r.arrayBuffer()).slice(0, 4)], [0, 0x61, 0x73, 0x6d]);
+  const csp = (await fetch(`${base}/`)).headers.get("content-security-policy");
+  assert.match(csp, /script-src 'self' 'wasm-unsafe-eval';/);
+  assert.doesNotMatch(csp, /'unsafe-eval'|script-src[^;]*\*/);
+});
+
+test("login_desligado_por_configuracao_some_mesmo_com_credenciais", async () => {
+  const { configurado, disponiveis } = await import("../src/oauth.js");
+  const cred = { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s", GITHUB_CLIENT_ID: "g", GITHUB_CLIENT_SECRET: "t", SESSAO_SEGREDO: "x" };
+  assert.deepEqual(disponiveis(cred), ["google", "github"]);
+  assert.equal(configurado({ ...cred, LOGIN_GOOGLE: "desligado" }, "google"), false);
+  assert.deepEqual(disponiveis({ ...cred, LOGIN_GITHUB: "desligado" }), ["google"]);
+  assert.equal(configurado({ GOOGLE_CLIENT_ID: "id", SESSAO_SEGREDO: "x" }, "google"), false);
+});
+
+// Provedor falso: responde como o Google/GitHub responderiam, sem rede.
+const falso = (rotas) => async (url) => { const r = rotas[url]; return { ok: Boolean(r), json: async () => r }; };
+const CRED = { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s", GITHUB_CLIENT_ID: "g", GITHUB_CLIENT_SECRET: "t", SESSAO_SEGREDO: "x" };
+
+test("github_so_aceita_o_email_primario_verificado", async () => {
+  const { identidade, PROVEDORES: P } = await import("../src/oauth.js");
+  const base = { [P.github.token]: { access_token: "tk" } };
+  const ok = falso({ ...base, [P.github.emails]: [{ email: "publico@x.com", primary: false, verified: true }, { email: "Dono@X.com", primary: true, verified: true }] });
+  assert.equal(await identidade(CRED, "https://a", "github", "c", "v", ok), "dono@x.com");
+  const naoVerificado = falso({ ...base, [P.github.emails]: [{ email: "dono@x.com", primary: true, verified: false }] });
+  await assert.rejects(identidade(CRED, "https://a", "github", "c", "v", naoVerificado), /verificado/);
+});
+
+test("google_com_email_nao_verificado_e_recusado", async () => {
+  const { identidade, PROVEDORES: P } = await import("../src/oauth.js");
+  const f = falso({ [P.google.token]: { access_token: "tk" }, [P.google.usuario]: { email: "a@b.c", email_verified: false } });
+  await assert.rejects(identidade(CRED, "https://a", "google", "c", "v", f), /não verificado/);
+});
+
+test("retorno_do_login_exige_o_estado_e_o_provedor_da_aba_que_pediu", async () => {
+  const visto = [];
+  const s = criarServidor({ ...CRED, BASE_URL: "https://alfa.teste" }, new Pool(1), async (_e, _b, prov) => { visto.push(prov); return "pessoa@x.com"; }).listen(0);
+  const b = `http://127.0.0.1:${s.address().port}`;
+  try {
+    const ida = await fetch(`${b}/entrar/github`, { redirect: "manual" });
+    assert.equal(ida.status, 302);
+    const destino = new URL(ida.headers.get("location"));
+    assert.equal(destino.host, "github.com");
+    assert.equal(destino.searchParams.get("redirect_uri"), "https://alfa.teste/entrar/github/retorno");
+    assert.equal(destino.searchParams.get("code_challenge_method"), "S256");
+    const cookie = ida.headers.get("set-cookie").split(";")[0];
+    const estado = destino.searchParams.get("state");
+    // estado de outra aba: recusa sem chamar o provedor
+    assert.equal((await fetch(`${b}/entrar/github/retorno?state=outro&code=c`, { headers: { cookie }, redirect: "manual" })).status, 400);
+    // cookie do github apresentado no retorno do google: recusa
+    assert.equal((await fetch(`${b}/entrar/google/retorno?state=${estado}&code=c`, { headers: { cookie }, redirect: "manual" })).status, 400);
+    assert.deepEqual(visto, []);
+    const ok = await fetch(`${b}/entrar/github/retorno?state=${estado}&code=c`, { headers: { cookie }, redirect: "manual" });
+    assert.equal(ok.status, 302);
+    const sessao = ok.headers.get("set-cookie").match(/alfa_sessao=[^;]+/)[0];
+    const eu = await (await fetch(`${b}/api/eu`, { headers: { cookie: sessao } })).json();
+    assert.equal(eu.email, "pessoa@x.com");
+    assert.deepEqual(eu.login_provedores, ["google", "github"]);
+    assert.match(eu.chave_api, /^aa_/);
+  } finally { s.close(); }
+});
+
+test("login_google_auto_so_aparece_quando_o_google_aceita_o_retorno", async () => {
+  const { configurado, provarRetorno, esquecerProvas } = await import("../src/oauth.js");
+  const env = { ...CRED, LOGIN_GOOGLE: "auto" };
+  const resp = (loc) => async () => ({ status: 302, headers: { get: () => loc } });
+  esquecerProvas();
+  assert.equal(configurado(env, "google"), false); // sem prova ainda: sem botão
+  assert.equal(await provarRetorno(env, "https://alfa.teste", "google", resp("https://accounts.google.com/signin/oauth/error?authError=x")), false);
+  assert.equal(configurado(env, "google"), false);
+  esquecerProvas();
+  assert.equal(await provarRetorno(env, "https://alfa.teste", "google", resp("https://accounts.google.com/v3/signin/identifier?x")), true);
+  assert.equal(configurado(env, "google"), true);
+  esquecerProvas();
+  assert.equal(await provarRetorno(env, "https://alfa.teste", "google", async () => { throw new Error("sem rede"); }), false);
+  esquecerProvas();
+});
+
+test("robots_e_sitemap_existem_para_o_indice_de_agentes_achar_o_alfa", async () => {
+  // Sem os dois, o Search for Agents do genesisinnovation.io não achava o Alfa (medido 27/11: 404 nos dois).
+  const robots = await fetch(`${base}/robots.txt`);
+  assert.equal(robots.status, 200);
+  assert.match(await robots.text(), /^Sitemap: https:\/\/alfa\.genesisinnovation\.io\/sitemap\.xml$/m);
+  const sm = await fetch(`${base}/sitemap.xml`);
+  assert.equal(sm.status, 200);
+  assert.match(sm.headers.get("content-type"), /xml/);
+  assert.match(await sm.text(), /<loc>https:\/\/alfa\.genesisinnovation\.io\/<\/loc>/);
 });

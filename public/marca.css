@@ -1,0 +1,128 @@
+/* Alfa Aberta — linguagem visual comum à abertura (/) e ao laboratório (/app.html).
+   Preto quente, tinta de osso, gelo para o que está dentro da amostra e ouro para o que
+   sobreviveu fora dela. Tipografia: Instrument Serif nos títulos, Geist no texto, Geist Mono
+   nos números. Os tokens sobrescrevem os de estilo.css, então os gráficos do laboratório
+   (que leem as variáveis) mudam junto. */
+:root {
+  --fundo: #0a0a09;
+  --superficie: #111110;
+  --superficie-2: #171715;
+  --superficie-3: #1e1e1b;
+  --borda: #23221e;
+  --borda-forte: #34332d;
+  --grade: rgba(236, 232, 223, 0.06);
+  --tinta: #ece8df;
+  --tinta-2: #a5a196;
+  --tinta-3: #6f6c63;
+  --acento: #a9c0ff;
+  --acento-forte: #c6d5ff;
+  --acento-fundo: rgba(169, 192, 255, 0.11);
+  --fora: #ffb23f;
+  --fora-fundo: rgba(255, 178, 63, 0.12);
+  --bom: #8fd3a8;
+  --bom-fundo: rgba(143, 211, 168, 0.11);
+  --ruim: #ff8170;
+  --ruim-fundo: rgba(255, 129, 112, 0.1);
+  --sombra: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px rgba(0, 0, 0, 0.4);
+  --fonte: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fonte-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --fonte-titulo: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --gutter: 16px;
+  color-scheme: dark;
+}
+@media (min-width: 720px) { :root { --gutter: 28px; } }
+@media (min-width: 1200px) { :root { --gutter: 48px; } }
+
+/* Tema claro (só o laboratório oferece): papel de osso, tinta quase preta. */
+@media (prefers-color-scheme: light) {
+  :root.pode-claro:not([data-theme="dark"]) {
+    --fundo: #f4f1ea; --superficie: #fbfaf6; --superficie-2: #efebe2; --superficie-3: #e7e2d7;
+    --borda: #e0dbd0; --borda-forte: #cbc5b8; --grade: rgba(20, 18, 12, 0.07);
+    --tinta: #141310; --tinta-2: #5d594f; --tinta-3: #8b867a;
+    --acento: #2f4fd6; --acento-forte: #2440b8; --acento-fundo: rgba(47, 79, 214, 0.08);
+    --fora: #b06a00; --fora-fundo: rgba(176, 106, 0, 0.1);
+    --bom: #1d7a4b; --bom-fundo: rgba(29, 122, 75, 0.09); --ruim: #c4382c; --ruim-fundo: rgba(196, 56, 44, 0.08);
+    --sombra: 0 1px 2px rgba(20, 18, 12, 0.05), 0 8px 24px rgba(20, 18, 12, 0.06);
+    color-scheme: light;
+  }
+}
+:root.pode-claro[data-theme="light"] {
+  --fundo: #f4f1ea; --superficie: #fbfaf6; --superficie-2: #efebe2; --superficie-3: #e7e2d7;
+  --borda: #e0dbd0; --borda-forte: #cbc5b8; --grade: rgba(20, 18, 12, 0.07);
+  --tinta: #141310; --tinta-2: #5d594f; --tinta-3: #8b867a;
+  --acento: #2f4fd6; --acento-forte: #2440b8; --acento-fundo: rgba(47, 79, 214, 0.08);
+  --fora: #b06a00; --fora-fundo: rgba(176, 106, 0, 0.1);
+  --bom: #1d7a4b; --bom-fundo: rgba(29, 122, 75, 0.09); --ruim: #c4382c; --ruim-fundo: rgba(196, 56, 44, 0.08);
+  --sombra: 0 1px 2px rgba(20, 18, 12, 0.05), 0 8px 24px rgba(20, 18, 12, 0.06);
+  color-scheme: light;
+}
+
+/* A marca: nove pixels, oito apagados e um que sobreviveu. */
+.pixel-marca { width: 22px; height: 22px; flex: none; }
+.pixel-marca rect { fill: var(--tinta); stroke: none; }
+.pixel-marca rect.m1 { opacity: 0.16; } .pixel-marca rect.m2 { opacity: 0.3; } .pixel-marca rect.m3 { opacity: 0.55; }
+.pixel-marca rect.vivo { fill: var(--fora); opacity: 1; }
+
+/* Topo comum */
+.topo-marca { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid transparent;
+  background: color-mix(in srgb, var(--fundo) 78%, transparent); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  transition: border-color .3s, background .3s; }
+.topo-marca.rolou { border-bottom-color: var(--borda); }
+.topo-marca .topo-in { max-width: 1440px; margin: 0 auto; padding: 12px var(--gutter); display: flex; align-items: center; gap: 22px; min-height: 60px; }
+.topo-marca .marca { display: inline-flex; align-items: center; gap: 10px; color: var(--tinta); text-decoration: none; }
+.topo-marca .marca:hover { text-decoration: none; }
+.topo-marca .marca-nome { font: 400 23px/1 var(--fonte-titulo); letter-spacing: -0.01em; white-space: nowrap; }
+.topo-marca .marca-nome i { font-style: italic; color: var(--tinta-2); }
+.topo-marca .navega { display: flex; gap: 2px; }
+.topo-marca .navega a { color: var(--tinta-2); padding: 7px 10px; border-radius: 999px; font: 500 13px/1 var(--fonte); letter-spacing: 0; white-space: nowrap; }
+.topo-marca .navega a:hover, .topo-marca .navega a[aria-current] { color: var(--tinta); background: var(--superficie-2); text-decoration: none; }
+.topo-marca .topo-acoes { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.botao-lab { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 15px; border-radius: 999px; background: var(--tinta); color: var(--fundo);
+  font: 500 13.5px/1 var(--fonte); white-space: nowrap; transition: transform .2s, background .2s; }
+.botao-lab:hover { text-decoration: none; background: var(--fora); }
+.botao-lab svg { width: 14px; height: 14px; stroke-width: 1.8; }
+
+/* Conta e login */
+.conta { position: relative; display: flex; align-items: center; }
+.conta-gatilho { height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--borda-forte); background: transparent; color: var(--tinta);
+  font: 500 13px/1 var(--fonte); cursor: pointer; max-width: 220px; display: inline-flex; align-items: center; gap: 8px; }
+.conta-gatilho:hover { border-color: var(--tinta-3); background: var(--superficie-2); }
+.conta-gatilho.logado::before { content: ""; width: 7px; height: 7px; background: var(--fora); flex: none; }
+.conta-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conta-painel { position: fixed; right: var(--gutter); top: 64px; width: min(340px, calc(100vw - 2 * var(--gutter))); z-index: 40;
+  background: var(--superficie); border: 1px solid var(--borda-forte); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
+.conta-painel-corpo { padding: 18px; display: grid; gap: 12px; }
+.conta-titulo { margin: 0; font: 400 24px/1.1 var(--fonte-titulo); }
+.conta-quem { margin: 0; display: grid; gap: 2px; font-size: 12px; color: var(--tinta-3); }
+.conta-quem b { font: 500 14px/1.3 var(--fonte); color: var(--tinta); word-break: break-all; }
+.conta-chave { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--tinta-2); }
+.conta-chave code { padding: 5px 8px; border-radius: 6px; background: var(--superficie-2); border: 1px solid var(--borda); color: var(--tinta); font: 12px var(--fonte-mono); }
+.conta-nota { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--tinta-2); }
+.conta-nota code { font-size: 11.5px; }
+.conta-sair { justify-self: start; font-size: 13px; color: var(--tinta-2); }
+
+/* Botões oficiais. Google: altura 40, borda 1px, raio 20 (pílula), ícone 20, 12px de lado,
+   10px entre ícone e texto, Roboto Medium 14/20. Escuro #131314/#8E918F/#E3E3E3; claro #FFF/#747775/#1F1F1F. */
+.login-botoes { display: grid; gap: 10px; }
+.botao-login { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid;
+  font: 500 14px/20px "Roboto", var(--fonte); letter-spacing: 0.25px; text-decoration: none; white-space: nowrap; transition: background .15s, box-shadow .15s; }
+.botao-login:hover { text-decoration: none; }
+.botao-login svg { width: 20px; height: 20px; flex: none; stroke: none; }
+.botao-login.escuro { background: #131314; border-color: #8E918F; color: #E3E3E3; }
+.botao-login.escuro:hover { background: #1c1c1e; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.botao-login.claro { background: #FFFFFF; border-color: #747775; color: #1F1F1F; }
+.botao-login.claro:hover { background: #f7f8f8; box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15); }
+.botao-login .marca-gh path { fill: currentColor; }
+.botao-login.claro .marca-gh path { fill: #1F2328; }
+.botao-login.escuro .marca-gh path { fill: #FFFFFF; }
+
+@media (max-width: 860px) {
+  .topo-marca .navega { display: none; }
+  .topo-marca .topo-in { gap: 10px; }
+}
+@media (max-width: 420px) {
+  .topo-marca .marca-nome { font-size: 20px; }
+  .botao-lab .longo { display: none; }
+  .conta-gatilho { padding: 0 12px; }
+  .conta-gatilho.logado .conta-email { max-width: 90px; }
+}

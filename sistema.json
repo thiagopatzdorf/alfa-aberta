@@ -2,7 +2,7 @@
   "nome": "alfa-aberta",
   "tipo": "web",
   "molde": "sistema-web",
-  "descricao": "Alfa Aberta: gerador de estratégias de trading por evolução genética com atestado de robustez, grátis e MIT; roda no navegador (Web Workers) ou no servidor, com API REST e MCP.",
+  "descricao": "Alfa Aberta: gerador de estratégias de trading por evolução genética com atestado de robustez, grátis e AGPL-3.0; roda no navegador (Web Workers) ou no servidor, com API REST e MCP.",
   "titular": "genesis",
   "conectores": [],
   "host": "alfa.genesisinnovation.io",
@@ -17,6 +17,6 @@
   "env": {
     "ALFA_THREADS": "2",
     "BASE_URL": "https://alfa.genesisinnovation.io",
-    "LOGIN_GOOGLE": "desligado"
+    "LOGIN_GOOGLE": "auto"
   }
 }

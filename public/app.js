@@ -9,6 +9,7 @@ import { CATALOGO } from "./motor/indicadores.js";
 import { $, $$, h, num, inteiro, pct, compacto, dataCurta, isoParaBr, guardar, lembrar, paraBase64url, deBase64url, copiar, baixar } from "./ui/util.js";
 import { Dispersao, GraficoEquity, sparkline, linhasAptidao, reduzir } from "./ui/graficos.js";
 import * as API from "./ui/servidor.js";
+import { montarConta, carregarEu, botoesLogin, provedores } from "./ui/conta.js";
 
 const NUCLEOS = Math.max(1, navigator.hardwareConcurrency || 4);
 const ILHAS_PADRAO = Math.min(8, NUCLEOS);
@@ -55,7 +56,7 @@ function iniciarTema() {
     const atual = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
     const novo = atual === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = novo; guardar("alfa.tema", novo);
-    redesenharGraficos();
+    redesenharGraficos(); pintarAvisoServidor(); pintarChaveApi();
   });
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", redesenharGraficos);
 }
@@ -69,20 +70,26 @@ function iniciarModo() {
   }
   atualizarConta();
 }
+// Variante do botão de login que combina com o tema (as duas do guia do Google).
+const temaClaro = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "light";
+const variante = () => (temaClaro() ? "claro" : "escuro");
+let contaMontada = false;
 async function atualizarConta() {
-  const caixa = $("#conta"); caixa.replaceChildren();
-  if (est.modo !== "servidor") return;
-  caixa.append(h("span.carregando", {}, "servidor"));
-  try {
-    est.eu = await API.eu();
-    caixa.replaceChildren(est.eu.logado
-      ? h("span", {}, h("span", { texto: est.eu.email || "conectado" }), " · ", h("a", { href: "/sair" }, "Sair"))
-      : est.eu.login_disponivel ? h("a", { href: "/entrar/google" }, "Entrar com Google") : h("span", {}, "servidor · acesso anônimo"));
-  } catch (e) {
-    est.eu = null;
-    caixa.replaceChildren(h("span", { title: e.message, style: "color:var(--ruim)" }, "servidor indisponível"));
-  }
+  if (!contaMontada) { contaMontada = true; est.eu = await montarConta($("#conta"), { variante, abrir: location.hash === "#conta" }); }
+  else est.eu = await carregarEu();
+  if (!est.eu && est.modo === "servidor") $("#conta").replaceChildren(h("span.indisponivel", { title: "GET /api/eu não respondeu" }, "servidor indisponível"));
+  pintarAvisoServidor();
   pintarChaveApi();
+}
+// No modo Servidor, quem não entrou vê o teto do anônimo e o caminho para subir (os botões de login).
+function pintarAvisoServidor() {
+  const c = $("#aviso-servidor"); if (!c) return;
+  const eu = est.eu;
+  if (est.modo !== "servidor" || !eu || eu.logado) { c.hidden = true; c.replaceChildren(); return; }
+  const lim = eu.limites?.avaliacoes_max ? `até ${inteiro(eu.limites.avaliacoes_max)} backtests por tarefa` : "um teto menor";
+  const botoes = botoesLogin(eu, variante());
+  c.replaceChildren(h("p", {}, botoes ? `Sem login, o servidor aceita ${lim}. Entre para subir o teto e ganhar uma chave de API:` : `Sem login, o servidor aceita ${lim}. No seu computador não há limite.`), botoes);
+  c.hidden = false;
 }
 
 // ---------- configurador ----------
@@ -307,8 +314,10 @@ async function evoluir(ev) {
       estadoEvol("erro", "erro");
       const servidor = e instanceof API.ErroServidor;
       const partes = [servidor ? `Servidor: ${e.message} ` : `Falhou: ${e.message}. `];
-      if (servidor && (e.status === 401 || e.status === 403) && est.eu?.login_disponivel) partes.push(h("a", { href: "/entrar/google" }, "Entrar com Google"), " ou ");
+      const login = servidor && (e.status === 401 || e.status === 403) && !est.eu?.logado ? botoesLogin(est.eu, variante()) : null;
+      if (login) partes.push("Entre para subir o teto, ou ");
       if (servidor) partes.push(h("button.link-btn", { type: "button", onclick: () => trocarModo("local") }, "use o modo Seu computador"), " (grátis e sem limite).");
+      if (login) partes.push(h("div.login-na-msg", {}, login));
       mensagemEvol(partes, true);
     }
     if (anterior) { est.resultado = anterior; pintarBanco(); }
@@ -405,7 +414,7 @@ async function abrirEstrategia({ nome, estrategia, pedido, item, conferir }) {
   const id = item?.id || (await import("./motor/gerador.js")).hash(chave(estrategia));
   const outras = outrasDoMercado(nome);
   const linkPedido = { semente: pedido.semente, custo_pct: pedido.custo_pct, slippage_pct: pedido.slippage_pct, fracao_is: pedido.fracao_is, min_operacoes: pedido.min_operacoes ?? PADRAO.min_operacoes, aptidao: pedido.aptidao ?? PADRAO.aptidao };
-  document.title = `${id} · Alfa Aberta`;
+  document.title = `${id} · Laboratório · Alfa Aberta`;
 
   const ic = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
   const linkCaixa = h("div.painel", { hidden: true, style: "padding:12px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap" });
@@ -471,10 +480,13 @@ async function abrirEstrategia({ nome, estrategia, pedido, item, conferir }) {
     atestadoCorpo.replaceChildren(h("p.carregando", {}, `rodando os testes ${est.modo === "servidor" && !conferir ? "no servidor" : "no seu navegador"} (walk-forward, Monte Carlo, acaso, vizinhos${outras.length ? ", outros mercados" : ""})`));
     const t0 = performance.now();
     try {
-      const r = est.modo === "servidor" && !conferir
+      let mc = null;
+      const local = conferir || est.modo !== "servidor";
+      const r = !local
         ? await API.tarefa("/api/atestar", { serie: est.enviados.has(nome) ? { csv: est.enviados.get(nome), nome } : nome, estrategia, pedido: linkPedido, outras }, null)
-        : await atestarLocal(nome, estrategia, linkPedido, outras);
-      atestadoCorpo.className = ""; atestadoCorpo.replaceChildren(...pintarAtestado(r, (performance.now() - t0) / 1000, conferir || est.modo !== "servidor"));
+        : await atestarLocal(nome, estrategia, linkPedido, outras, (info) => { mc = info; });
+      atestadoCorpo.className = ""; atestadoCorpo.replaceChildren(...pintarAtestado(r, (performance.now() - t0) / 1000, local, mc));
+      if (local) atestadoCorpo.append(painelMcProfundo(nome, estrategia, linkPedido));
     } catch (e) {
       const servidor = e instanceof API.ErroServidor;
       atestadoCorpo.replaceChildren(h("p", { style: "color:var(--ruim)" }, `${servidor ? "Servidor" : "Falhou"}: ${e.message}`),
@@ -486,12 +498,12 @@ async function abrirEstrategia({ nome, estrategia, pedido, item, conferir }) {
   if (conferir) rodarAtestado();
 }
 
-function atestarLocal(nome, estrategia, pedido, outras) {
+function atestarLocal(nome, estrategia, pedido, outras, aoMc) {
   return new Promise(async (ok, falha) => {
     const w = novoTrabalhador();
     w.onerror = (e) => { e.preventDefault?.(); w.terminate(); falha(new Error(e.message || "o trabalhador não iniciou")); };
     w.onmessage = ({ data: m }) => {
-      if (m.tipo === "atestado") { w.terminate(); ok(m.resultado); }
+      if (m.tipo === "atestado") { w.terminate(); aoMc?.(m.mc); ok(m.resultado); }
       else if (m.tipo === "erro") { w.terminate(); falha(new Error(m.mensagem)); }
     };
     try {
@@ -499,6 +511,48 @@ function atestarLocal(nome, estrategia, pedido, outras) {
       w.postMessage({ tipo: "atestar", serie: nome, estrategia, pedido, outras });
     } catch (e) { w.terminate(); falha(e); }
   });
+}
+
+// Selo "GPU" ou "CPU" do Monte Carlo: onde as simulações rodaram e a que velocidade. Os
+// números do atestado são os mesmos nos dois caminhos (contas inteiras, montecarlo.js).
+function seloCalculo(mc) {
+  if (!mc) return null;
+  const gpu = mc.via === "gpu";
+  return h("span.selo-calculo" + (gpu ? ".gpu" : ""), { title: `${mc.dispositivo}: ${inteiro(mc.simulacoes)} simulações de ${inteiro(mc.operacoes)} operações em ${inteiro(mc.ms)} ms` },
+    h("b", {}, gpu ? "GPU" : "CPU"), ` ${compacto(mc.sims_por_s)} simulações/s`);
+}
+
+// Monte Carlo profundo: 10 mil a 100 mil sequências (as 1.000 primeiras são as do atestado).
+// Na GPU é onde a escala compensa; sem WebGPU roda na CPU, mais devagar, com o mesmo resultado.
+function painelMcProfundo(nome, estrategia, pedido) {
+  const saida = h("div.mc-saida", { "aria-live": "polite" });
+  const barra = h("progress", { max: 1, value: 0, hidden: true, "aria-label": "Progresso do Monte Carlo profundo" });
+  const botoes = [10000, 50000, 100000].map((n) => h("button.secundario", { type: "button", "data-n": n }, `${compacto(n)} simulações`));
+  const rodar = async (n) => {
+    for (const b of botoes) b.disabled = true;
+    barra.hidden = false; barra.value = 0; saida.replaceChildren(h("p.carregando", {}, `rodando ${inteiro(n)} simulações`));
+    const w = novoTrabalhador();
+    try {
+      const { resultado: r, mc } = await new Promise(async (ok, falha) => {
+        w.onerror = (e) => { e.preventDefault?.(); falha(new Error(e.message || "o trabalhador não iniciou")); };
+        w.onmessage = ({ data: m }) => {
+          if (m.tipo === "mc_progresso") barra.value = m.feito / m.total;
+          else if (m.tipo === "mc_profundo") ok(m);
+          else if (m.tipo === "erro") falha(new Error(m.mensagem));
+        };
+        try { w.postMessage({ tipo: "serie", nome, csv: await textoDaSerie(nome) }); w.postMessage({ tipo: "mc_profundo", serie: nome, estrategia, pedido, n }); } catch (e) { falha(e); }
+      });
+      saida.replaceChildren(h("dl", {},
+        ...[["lucro no pior 5%", pct(r.lucro_p5_pct, 1)], ["lucro mediano", pct(r.lucro_mediano_pct, 1)], ["lucro no melhor 5%", pct(r.lucro_p95_pct, 1)],
+          ["drawdown no pior 5%", num(r.dd_p95_pct, 1) + "%"], ["sequências lucrativas", num(r.lucrativas_pct, 1) + "%"]].flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+        h("p.mc-rodape", {}, seloCalculo(mc), ` ${inteiro(mc.simulacoes)} simulações em ${num(mc.ms / 1000, 1)} s · ${mc.dispositivo}`));
+    } catch (e) { saida.replaceChildren(h("p", { style: "color:var(--ruim)" }, `Falhou: ${e.message}`)); }
+    finally { w.terminate(); barra.hidden = true; for (const b of botoes) b.disabled = false; }
+  };
+  for (const b of botoes) b.addEventListener("click", () => rodar(+b.dataset.n));
+  return h("div.sub-tab.mc-profundo", {}, h("h4", {}, "Monte Carlo profundo"),
+    h("p.mc-texto", {}, "O atestado usa 1.000 sequências, o mesmo número em qualquer máquina. Aqui você estende a mesma série até 100 mil, na GPU do seu computador quando o navegador tem WebGPU (na CPU, se não tiver). O resultado não muda de um caminho para o outro."),
+    h("div.mc-botoes", {}, ...botoes), barra, saida);
 }
 
 const ROTULOS = {
@@ -510,7 +564,7 @@ const ROTULOS = {
 };
 const fmtNumero = (k, v) => (typeof v === "string" ? v : k.endsWith("_pct") ? (k === "lucrativos_pct" || k === "lucrativas_pct" || k.startsWith("dd_") ? num(v, 1) + "%" : pct(v, 1)) : k === "p_valor" ? num(v, 3) : k === "operacoes" ? inteiro(v) : num(v, 2));
 
-function pintarAtestado(r, segundos, local) {
+function pintarAtestado(r, segundos, local, calculo = null) {
   const frase = { A: "passou em todos os testes", B: "passou em quase todos", C: "passou na maioria", D: "falhou em vários testes", E: "falhou na maior parte" }[r.nota] || "";
   const partes = [
     h("div.nota-cab", {}, h("div.letra", { "data-nota": r.nota, role: "img", "aria-label": `Nota ${r.nota}` }, r.nota),
@@ -518,7 +572,7 @@ function pintarAtestado(r, segundos, local) {
         h("p", {}, `${r.aprovados} de ${r.total} testes aprovados. A = todos; B ≥ 80%; C ≥ 60%; D ≥ 40%; E abaixo disso. Nota alta não é promessa: é a regra sobrevivendo ao que tentamos para derrubá-la.`),
         h("div.trilha", { "aria-hidden": "true" }, r.testes.map((t) => h("i" + (t.passou ? ".ok" : ""), { title: t.titulo }))))),
     h("div.testes", {}, r.testes.map((t) => h("article.teste", {},
-      h("div.teste-cab", {}, h("h4", {}, t.titulo), h("span.selo-teste" + (t.passou ? ".ok" : ".nao"), {}, t.passou ? "passou" : "não passou")),
+      h("div.teste-cab", {}, h("h4", {}, t.titulo), t.nome === "monte_carlo_operacoes" ? seloCalculo(calculo) : null, h("span.selo-teste" + (t.passou ? ".ok" : ".nao"), {}, t.passou ? "passou" : "não passou")),
       h("p.regra-teste", {}, t.regra),
       h("dl", {}, Object.entries(t.numeros || {}).flatMap(([k, v]) => [h("dt", {}, ROTULOS[k] || k.replace(/_/g, " ")), h("dd", {}, fmtNumero(k, v))]))))),
   ];
@@ -683,6 +737,7 @@ function pintarChaveApi() {
   const partes = [eu.logado ? `Conectado como ${eu.email || "você"}.` : "Sem login: limites menores."];
   if (lim) partes.push(` Limites: ${lim}.`);
   c.replaceChildren(h("span", {}, partes.join("")));
+  if (!eu.logado && provedores(eu).length) c.append(h("div", { style: "margin-top:12px;max-width:320px" }, botoesLogin(eu, variante())));
   if (eu.chave_api) {
     const code = h("code", { style: "padding:4px 8px;background:var(--superficie-2);border:1px solid var(--borda);border-radius:6px" }, "•".repeat(12) + String(eu.chave_api).slice(-4));
     const b = h("button.mini", { type: "button", onclick: () => copiar(eu.chave_api, b) }, "Copiar chave");
@@ -714,13 +769,25 @@ async function rota() {
     }
     return abrirEstrategia({ nome: dado.serie, estrategia: dado.estrategia, pedido: { ...PADRAO, ...dado.pedido }, conferir: true });
   }
-  document.title = "Alfa Aberta — gere, teste e destrua estratégias de trading";
+  if ((m = hsh.match(/^#\/experimento\?(.*)$/))) { aplicarExperimento(new URLSearchParams(m[1])); history.replaceState(null, "", location.pathname + "#/"); }
+  document.title = "Laboratório · Alfa Aberta";
   const voltando = vistaAtual === "estrategia";
   mostrarVista("inicio");
   if (voltando) requestAnimationFrame(() => { redesenharGraficos(); dispersao.redesenharTudo(); });
   const alvo = { "#/banco": "#banco", "#/agentes": "#agentes" }[hsh];
   if (alvo) requestAnimationFrame(() => $(alvo).scrollIntoView({ block: "start" }));
   else if (voltando) window.scrollTo({ top: 0 });
+}
+
+// #/experimento?serie=…&populacao=…: a abertura manda a rodada dela para cá, com a mesma
+// semente e as mesmas ilhas. Só preenche o formulário; quem aperta Evoluir é a pessoa.
+function aplicarExperimento(q) {
+  const serie = q.get("serie");
+  if (serie && est.indice[serie]) { est.serieNome = serie; pintarSeries(); escolherSerie(serie); }
+  const f = form();
+  for (const k of ["populacao", "geracoes", "ilhas", "semente", "max_condicoes", "min_operacoes"]) if (q.has(k) && f[k]) f[k].value = q.get(k);
+  atualizarEstimativa();
+  mensagemEvol([`Experimento da página inicial carregado: ${serie || est.serieNome}, população ${f.populacao.value}, ${f.geracoes.value} gerações, ${f.ilhas.value} ilhas, semente ${f.semente.value}. Aperte Evoluir: o banco volta igual ao de lá.`]);
 }
 
 // ---------- início ----------

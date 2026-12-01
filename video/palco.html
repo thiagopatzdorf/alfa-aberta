@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Alfa Aberta · palco do vídeo</title>
+<!-- Palco do renderizador: desenha um quadro lógico (320x180 ou 180x320) e devolve os pixels RGBA.
+     A ampliação (x6, vizinho mais próximo) é do ffmpeg, nunca do navegador. -->
+<canvas id="c"></canvas>
+<script type="module">
+import { montar, quadro, DURACAO, FPS } from "./motor.mjs";
+const q = new URLSearchParams(location.search), W = +q.get("w"), H = +q.get("h");
+const c = document.getElementById("c"); c.width = W; c.height = H;
+const ctx = c.getContext("2d", { willReadFrequently: true });
+const dados = await (await fetch("./numeros.json")).json();
+const cena = montar(dados, W, H);
+window.INFO = { DURACAO, FPS };
+window.quadro = (seg, k) => {
+  quadro(ctx, cena, seg, k);
+  const px = ctx.getImageData(0, 0, W, H).data;
+  let s = ""; for (let i = 0; i < px.length; i += 0x8000) s += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+window.PRONTO = true;
+</script>

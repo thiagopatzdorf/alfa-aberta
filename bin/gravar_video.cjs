@@ -1,6 +1,7 @@
 // Grava o vídeo de lançamento com o PRODUTO REAL rodando (nenhuma tela é montada à mão):
 // sobe o servidor local, dirige a página com Playwright e põe só as legendas por cima.
-// Uso: node bin/gravar_video.cjs <pasta-de-saida>   (depois: ffmpeg, ver o fim do arquivo)
+// Uso: node bin/gravar_video.cjs <pasta-de-saida>          (servidor local)
+//      ALFA_URL=https://alfa.genesisinnovation.io node bin/gravar_video.cjs <pasta>   (o site no ar)
 // Requer playwright e ffmpeg. O MP4 não entra no Git (regra da casa para vídeo).
 const { chromium } = require("playwright");
 const { spawn, execFileSync } = require("node:child_process");
@@ -9,6 +10,7 @@ const fs = require("node:fs");
 
 const SAIDA = path.resolve(process.argv[2] || "video");
 const PORTA = 8811;
+const BASE = process.env.ALFA_URL || `http://127.0.0.1:${PORTA}`;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Legendas e cartões: texto curto, uma ideia por vez. Nenhum número digitado aqui: os da
@@ -40,7 +42,7 @@ async function rolar(p, seletor) {
 
 (async () => {
   fs.mkdirSync(SAIDA, { recursive: true });
-  const srv = spawn(process.execPath, [path.join(__dirname, "..", "src", "servidor.mjs"), String(PORTA)], { stdio: "ignore" });
+  const srv = process.env.ALFA_URL ? null : spawn(process.execPath, [path.join(__dirname, "..", "src", "servidor.mjs"), String(PORTA)], { stdio: "ignore" });
   await espera(800);
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, colorScheme: "dark",
@@ -51,11 +53,11 @@ async function rolar(p, seletor) {
     await p.evaluate(() => { for (const id of ["leg", "cartao"]) { const d = document.createElement("div"); d.id = id; document.body.append(d); } });
   };
   try {
-    await p.goto(`http://127.0.0.1:${PORTA}/`);
+    await p.goto(`${BASE}/app.html`); // o laboratório; "/" é a abertura
     await p.waitForSelector("#lista-series input");
     await preparar();
     await p.evaluate(() => document.getElementById("cartao").classList.add("on"));
-    await cartao(p, `<h1>Geradores de estratégia profissionais<br>custam até <span class="ac">US$ 2.900</span>.</h1><p>Fizemos um do zero. Grátis. Código aberto (MIT).</p>`, 3600);
+    await cartao(p, `<h1>Geradores de estratégia profissionais<br>custam até <span class="ac">US$ 2.900</span>.</h1><p>Fizemos um do zero. Grátis. Código aberto (AGPL-3.0).</p>`, 3600);
     await cartao(p, `<h1>Alfa <span class="ac">Aberta</span></h1><p>gera, testa e destrói milhares de estratégias de trading</p><p>no seu navegador · no nosso servidor · pelo seu agente de IA</p>`, 3200);
 
     await legenda(p, "Escolha o mercado: <b>cripto</b> ou <b>B3</b>, ou envie o seu CSV.", 2600);
@@ -91,15 +93,15 @@ async function rolar(p, seletor) {
       await t.scrollIntoViewIfNeeded(); await t.click();
       await legenda(p, texto, 2100);
     }
-    await p.goto(`http://127.0.0.1:${PORTA}/#/agentes`);
+    await p.goto(`${BASE}/app.html#/agentes`);
     await p.waitForSelector("#agentes");
     await preparar();
     await rolar(p, "#agentes");
     await legenda(p, "<b>API e MCP</b>: o seu Claude ou ChatGPT gera e atesta estratégias enquanto você dorme.", 4200);
-    await cartao(p, `<h1>Alfa <span class="ac">Aberta</span></h1><p>Grátis. MIT. Sem cadastro para usar no navegador.</p><p class="ac">alfa.genesisinnovation.io</p><small>Não é recomendação de investimento. Resultado passado não garante resultado futuro.</small>`, 4500);
+    await cartao(p, `<h1>Alfa <span class="ac">Aberta</span></h1><p>Grátis. AGPL-3.0. Sem cadastro para usar no navegador.</p><p class="ac">alfa.genesisinnovation.io</p><small>Não é recomendação de investimento. Resultado passado não garante resultado futuro.</small>`, 4500);
   } finally {
     const v = p.video();
-    await ctx.close(); await b.close(); srv.kill();
+    await ctx.close(); await b.close(); srv?.kill();
     const webm = await v.path();
     const mp4 = path.join(SAIDA, "alfa-aberta-16x9.mp4");
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", webm, "-ss", "0.6", "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", mp4]);

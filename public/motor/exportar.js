@@ -38,7 +38,7 @@ export function exportar(est, formato, opcoes = {}) {
 
 function cabecalho(est, prefixo) {
   const linhas = [
-    "Gerado pelo Alfa Aberta (licença MIT): gerador grátis de estratégias com testes de robustez.",
+    "Gerado pelo Alfa Aberta (licença AGPL-3.0): gerador grátis de estratégias com testes de robustez.",
     "Resultado passado não garante resultado futuro. Teste antes de operar dinheiro de verdade.",
     "",
     ...quebrar(descrever(est), 100),
@@ -759,7 +759,7 @@ function gerarMql5(est, op, id) {
   const conds = (lista) => (lista.length ? lista.map(cond).join("\n      && ") : "false");
   const calc = P.inds.filter((x) => x.op.ind !== "preco");
   const magia = parseInt(id, 36) % 2000000000;
-  const codigo = `${cabecalho(est, "//")}#property copyright "Alfa Aberta (MIT)"
+  const codigo = `${cabecalho(est, "//")}#property copyright "Alfa Aberta (AGPL-3.0)"
 #property version   "1.00"
 #property description "${op.nome}: gerado pelo Alfa Aberta. Teste no Strategy Tester antes de operar."
 
@@ -1018,7 +1018,7 @@ function ntslInd(x) {
     case "cci":
       vars.push(`${v}tp : Float;`);
       corpo = [`${v}tp := (High + Low + Close) / 3;`, `if CurrentBar >= ${W} then`, `begin`, ...media(`${v}tp`, "m", p[0]),
-        `  soma2 := 0;`, `  for j := 0 to ${p[0] - 1} do soma2 := soma2 + Abs(${v}tp[j] - m);`,
+        `  soma2 := 0;`, `  for j := 0 to ${p[0] - 1} do soma2 := soma2 + ABS(${v}tp[j] - m);`,
         `  if soma2 = 0 then ${v} := 0 else ${v} := (${v}tp - m) / (0.015 * (soma2 / ${p[0]}));`, `end;`];
       break;
     case "roc": corpo = [`if CurrentBar >= ${W} then ${v} := 100 * (Close - Close[${p[0]}]) / Close[${p[0]}];`]; break;
@@ -1034,7 +1034,9 @@ function ntslInd(x) {
 function gerarNtsl(est, op) {
   const P = plano(est), s = P.s;
   const nome = (x) => (x.ref.op.ind === "preco" ? NTSL_PRECO[x.ref.op.campo || "fechamento"] : `ind${x.ref.id}`);
-  const r6 = (e) => `(Round(${e} * 1000000) / 1000000)`;
+  // Round() do NTSL devolve Integer (Manual NTSL oficial: "Function Round(Valor: Float): Integer"): preço × 1.000.000
+  // do mini-índice (~1,3e11) estouraria. Floor devolve Float, e Floor(x + 0,5) é exatamente o Math.round do motor.
+  const r6 = (e) => `(Floor(${e} * 1000000 + 0.5) / 1000000)`;
   const val0 = (x, atras) => (x.k !== undefined ? num(x.k) : atras ? `${nome(x)}[1]` : nome(x));
   // Constante já tem no máximo 2 casas: não passa pelo Round.
   const val = (x, atras) => (x.k !== undefined ? num(x.k) : r6(val0(x, atras)));
@@ -1076,7 +1078,7 @@ ${linhas(calc.flatMap((c) => c.corpo), "  ")}
 
   // ---- ATR(${s.atr_p}) de Wilder
   if CurrentBar = 0 then trv := High - Low
-  else trv := Max(High - Low, Max(Abs(High - Close[1]), Abs(Low - Close[1])));
+  else trv := Max(High - Low, Max(ABS(High - Close[1]), ABS(Low - Close[1])));
   if CurrentBar = ${s.atr_p - 1} then
   begin
     soma := 0;
@@ -1135,8 +1137,8 @@ end;
 `;
   return { codigo, avisos: [
     AVISO_NAO_COMPILADO("Profit (NTSL)"),
-    "Nomes de funções não conferidos no editor do Profit: CurrentBar (se começa em 0 ou 1), Round (se devolver inteiro de 32 bits, preço × 1.000.000 estoura: troque por comparação sem arredondar), Max, Min, Abs, Sqrt, ClosePosition, SellToCoverLimit/BuyToCoverLimit e se variável declarada guarda o valor da barra anterior (o código copia atrSinal[1] e barraEntrada[1] para não depender disso).",
-    "Comentários com // (sem { } por causa do JSON no cabeçalho): se o seu Profit não aceitar //, troque por { }.",
+    "Funções e ordens conferidas no Manual NTSL oficial da Nelogica (v4.7): CurrentBar, Floor, Max, Min, ABS, Sqrt, BuyPrice, SellPrice, IsBought, IsSold, BuyAtMarket, SellShortAtMarket, ClosePosition, BuyToCover e SellToCover (AtMarket, Stop, Limit) e comentários com //. O arquivo ainda não foi compilado num Profit.",
+    "Falta confirmar no Profit se CurrentBar começa em 0 ou em 1: a diferença muda só a barra em que as médias começam (uma barra no início da série).",
     "Stop e alvo só ficam ativos a partir da barra seguinte à entrada (são reenviados barra a barra); no site eles valem já na barra da entrada.",
     "ClosePosition (saída por tempo) executa na abertura da barra seguinte, não no fechamento da barra N como no site.",
     "Stop e alvo partem de BuyPrice/SellPrice (preço executado, com slippage); no site partem da abertura sem slippage. Custo e slippage se configuram no backtest do Profit.",

@@ -54,16 +54,25 @@ export function bollinger(c, p, k, lado) {
   return r;
 }
 // Máxima/mínima das p barras ANTERIORES (sem a atual): "fechou acima da máxima de 20" faz sentido.
-export function maiorAnterior(h, p) {
-  const r = nan(h.length);
-  for (let i = p; i < h.length; i++) { let m = -Infinity; for (let j = i - p; j < i; j++) if (h[j] > m) m = h[j]; r[i] = m; }
+// Fila monotônica: uma passada (O(n)) no lugar de varrer as p barras a cada barra (O(n·p)). O valor é o
+// mesmo da varredura: o extremo de um conjunto não depende da ordem em que se olha. No empate fica o mais
+// antigo da janela e NaN não entra, como na varredura (test/indicadores.test.mjs compara com ela).
+function extremoAnterior(x, p, sinal) {
+  const n = x.length, r = nan(n), fila = new Int32Array(n);
+  let ini = 0, fim = 0;
+  for (let i = 1; i < n; i++) {
+    const v = x[i - 1];
+    if (v === v) {
+      while (fim > ini && sinal * x[fila[fim - 1]] < sinal * v) fim--;
+      fila[fim++] = i - 1;
+    }
+    while (fim > ini && fila[ini] < i - p) ini++;
+    if (i >= p) r[i] = fim > ini ? x[fila[ini]] : -sinal * Infinity;
+  }
   return r;
 }
-export function menorAnterior(l, p) {
-  const r = nan(l.length);
-  for (let i = p; i < l.length; i++) { let m = Infinity; for (let j = i - p; j < i; j++) if (l[j] < m) m = l[j]; r[i] = m; }
-  return r;
-}
+export const maiorAnterior = (h, p) => extremoAnterior(h, p, 1);
+export const menorAnterior = (l, p) => extremoAnterior(l, p, -1);
 export function estocastico(h, l, c, p) {
   const r = nan(c.length);
   for (let i = p - 1; i < c.length; i++) {
@@ -100,8 +109,8 @@ export const CATALOGO = {
   preco:   { escala: "preco", params: [], calc: (s, _p, campo = "fechamento") => s[campo] },
   sma:     { escala: "preco", params: [[5, 200]], calc: (s, [p]) => sma(s.fechamento, p) },
   ema:     { escala: "preco", params: [[5, 200]], calc: (s, [p]) => ema(s.fechamento, p) },
-  bb_sup:  { escala: "preco", params: [[10, 50], [1, 3]], calc: (s, [p, k]) => bollinger(s.fechamento, p, k, 1) },
-  bb_inf:  { escala: "preco", params: [[10, 50], [1, 3]], calc: (s, [p, k]) => bollinger(s.fechamento, p, k, -1) },
+  bb_sup:  { escala: "preco", params: [[10, 50], [1, 3]], calc: (s, [p, k]) => bollingerDaSerie(s, p, k, 1) },
+  bb_inf:  { escala: "preco", params: [[10, 50], [1, 3]], calc: (s, [p, k]) => bollingerDaSerie(s, p, k, -1) },
   maxima_n: { escala: "preco", params: [[5, 100]], calc: (s, [p]) => maiorAnterior(s.maxima, p) },
   minima_n: { escala: "preco", params: [[5, 100]], calc: (s, [p]) => menorAnterior(s.minima, p) },
   rsi:     { escala: "rsi", params: [[2, 30]], calc: (s, [p]) => rsi(s.fechamento, p), faixa: [5, 95], centro: 50 },
@@ -121,6 +130,19 @@ export function indicador(serie, op) {
   let v = serie._cache.get(chave);
   if (!v) { v = def.calc(serie, op.p); serie._cache.set(chave, v); }
   return v;
+}
+// Bollinger pela série: a média e o desvio dependem só do período, e o gerador sorteia a largura (k) com
+// duas casas, então quase toda banda era nova e refazia o desvio inteiro (O(n·p)): 27% do tempo da evolução,
+// medido em 27/11. Com média e desvio guardados por período, banda nova é uma soma por barra. Mesma conta
+// de bollinger(): m + lado * k * d.
+function bollingerDaSerie(serie, p, k, lado) {
+  const c = serie.fechamento, m = indicador(serie, { ind: "sma", p: [p] });
+  const chave = `desvio:${p}`; serie._cache ||= new Map();
+  let d = serie._cache.get(chave);
+  if (!d) { d = desvio(c, p, m); serie._cache.set(chave, d); }
+  const r = new Float64Array(c.length);
+  for (let i = 0; i < c.length; i++) r[i] = m[i] + lado * k * d[i];
+  return r;
 }
 export function atrDaSerie(serie, p) {
   const chave = `atr:${p}`; serie._cache ||= new Map();

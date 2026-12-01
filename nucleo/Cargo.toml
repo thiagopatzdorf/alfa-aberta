@@ -1,0 +1,20 @@
+# Núcleo do motor da Alfa Aberta em Rust, compilado para WebAssembly: o mesmo binário no navegador e no
+# servidor. Sem dependência. Montar: bin/montar_nucleo.sh (grava public/motor/nucleo.wasm e o carimbo).
+[package]
+name = "alfa-nucleo"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace]

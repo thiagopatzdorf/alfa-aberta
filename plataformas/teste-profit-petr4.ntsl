@@ -1,0 +1,104 @@
+// Gerado pelo Alfa Aberta (licença AGPL-3.0): gerador grátis de estratégias com testes de robustez.
+// Resultado passado não garante resultado futuro. Teste antes de operar dinheiro de verdade.
+//
+// Compra quando MME(9) cruza para cima MME(21), na abertura da barra seguinte. A venda é o espelho: a
+// mesma regra com os sinais trocados. Sai por stop em 2×ATR(14), alvo em 4×ATR(14).
+//
+// Estratégia (JSON):
+// {"versao":1,"direcao":"ambas","entrada":[{"op":"cruza_acima","a":{"ind":"ema","p":[9]},"b":{"ind":"ema","p":[21]}}],"saida":{"atr_p":14,"stop_atr":2,"alvo_atr":4}}
+// Custo usado no site: 0% por lado; slippage: 0% por lado
+// (configure corretagem e slippage na janela de backtest do Profit).
+input
+  StopAtr(2.0);
+  AlvoAtr(4.0);
+  BarrasMax(0);
+  Inverter(False);
+var
+  ind1 : Float;
+  ind2 : Float;
+  trv, atrv, atrSinal : Float;
+  soma, soma2, m, hi, lo : Float;
+  j, sinal, barraEntrada : Integer;
+  compra, venda, saiuTempo, zerado : Boolean;
+begin
+  // Estado que precisa atravessar as barras.
+  if CurrentBar > 0 then
+  begin
+    atrSinal := atrSinal[1];
+    barraEntrada := barraEntrada[1];
+  end;
+
+  // ---- indicadores à mão (as fórmulas do site; as funções prontas semeiam de outro jeito)
+  if CurrentBar = 8 then
+  begin
+    soma := 0;
+    for j := 0 to 8 do soma := soma + Close[j];
+    ind1 := soma / 9;
+  end
+  else if CurrentBar >= 9 then ind1 := Close * 0.2 + ind1[1] * (1 - 0.2);
+  if CurrentBar = 20 then
+  begin
+    soma := 0;
+    for j := 0 to 20 do soma := soma + Close[j];
+    ind2 := soma / 21;
+  end
+  else if CurrentBar >= 21 then ind2 := Close * 0.09090909090909091 + ind2[1] * (1 - 0.09090909090909091);
+
+  // ---- ATR(14) de Wilder
+  if CurrentBar = 0 then trv := High - Low
+  else trv := Max(High - Low, Max(ABS(High - Close[1]), ABS(Low - Close[1])));
+  if CurrentBar = 13 then
+  begin
+    soma := 0;
+    for j := 0 to 13 do soma := soma + trv[j];
+    atrv := soma / 14;
+  end
+  else if CurrentBar >= 14 then atrv := (atrv[1] * 13 + trv) / 14;
+
+  // ---- sinais no fechamento da barra (a venda é o espelho da compra), com 6 casas
+  compra := (CurrentBar >= 9) and (CurrentBar >= 21) and ((Floor(ind1[1] * 1000000 + 0.5) / 1000000) <= (Floor(ind2[1] * 1000000 + 0.5) / 1000000)) and ((Floor(ind1 * 1000000 + 0.5) / 1000000) > (Floor(ind2 * 1000000 + 0.5) / 1000000));
+  venda := (CurrentBar >= 9) and (CurrentBar >= 21) and ((Floor(ind1[1] * 1000000 + 0.5) / 1000000) >= (Floor(ind2[1] * 1000000 + 0.5) / 1000000)) and ((Floor(ind1 * 1000000 + 0.5) / 1000000) < (Floor(ind2 * 1000000 + 0.5) / 1000000));
+  sinal := 0;
+  if compra and not venda then sinal := 1;
+  if venda and not compra then sinal := -1;
+
+  // ---- stop e alvo: reenviados a cada barra, a partir do preço de entrada
+  if IsBought then
+  begin
+    if StopAtr > 0 then SellToCoverStop(BuyPrice - StopAtr * atrSinal);
+    if AlvoAtr > 0 then SellToCoverLimit(BuyPrice + AlvoAtr * atrSinal);
+  end;
+  if IsSold then
+  begin
+    if StopAtr > 0 then BuyToCoverStop(SellPrice + StopAtr * atrSinal);
+    if AlvoAtr > 0 then BuyToCoverLimit(SellPrice - AlvoAtr * atrSinal);
+  end;
+
+  // ---- saída por tempo
+  saiuTempo := False;
+  if (BarrasMax > 0) and (IsBought or IsSold) and (CurrentBar - barraEntrada + 1 >= BarrasMax) then
+  begin
+    ClosePosition;
+    saiuTempo := True;
+  end;
+
+  // ---- entrada a mercado (executa na abertura da próxima barra)
+  zerado := saiuTempo or not (IsBought or IsSold);
+  if (sinal <> 0) and (CurrentBar >= 13) and (atrv > 0) then
+  begin
+    if (sinal = 1) and (zerado or (Inverter and IsSold)) then
+    begin
+      if IsSold and not saiuTempo then BuyToCoverAtMarket;
+      BuyAtMarket;
+      atrSinal := atrv;
+      barraEntrada := CurrentBar + 1;
+    end;
+    if (sinal = -1) and (zerado or (Inverter and IsBought)) then
+    begin
+      if IsBought and not saiuTempo then SellToCoverAtMarket;
+      SellShortAtMarket;
+      atrSinal := atrv;
+      barraEntrada := CurrentBar + 1;
+    end;
+  end;
+end;

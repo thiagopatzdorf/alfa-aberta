@@ -9,5 +9,5 @@
     "test": "node --test test/*.test.mjs",
     "dados": "python3 bin/baixar_dados.py"
   },
-  "license": "MIT"
+  "license": "AGPL-3.0-only"
 }

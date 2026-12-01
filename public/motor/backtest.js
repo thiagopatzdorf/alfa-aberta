@@ -11,10 +11,17 @@
 import { sinaisDaEstrategia } from "./estrategia.js";
 import { atrDaSerie } from "./indicadores.js";
 import { metricas } from "./metricas.js";
+import { rodarNoNucleo } from "./nucleo.js";
 
 export const CUSTOS_PADRAO = { custo_pct: 0.05, slippage_pct: 0.02 };
 
+// O laço roda no núcleo em Rust/WASM (nucleo.js) quando ele está carregado e o pedido cabe no contrato;
+// senão roda backtestJS, que é a referência. Os dois devolvem o mesmo objeto, bit a bit (test/nucleo.test.mjs).
 export function backtest(serie, est, opcoes = {}) {
+  return rodarNoNucleo(serie, est, opcoes) || backtestJS(serie, est, opcoes);
+}
+
+export function backtestJS(serie, est, opcoes = {}) {
   const ini = opcoes.ini ?? 0, fim = opcoes.fim ?? serie.n;
   const custo = opcoes.custo_pct ?? CUSTOS_PADRAO.custo_pct, slip = (opcoes.slippage_pct ?? CUSTOS_PADRAO.slippage_pct) / 100;
   const pular = opcoes.pular; // (indiceDoSinal) => true para ignorar aquele sinal (Monte Carlo de reteste)

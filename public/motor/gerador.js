@@ -48,10 +48,29 @@ function sortearConstante(A, ind, amostra) {
 }
 
 // Só a parte de evolução (até o corte) entra na faixa: olhar a série inteira seria espiar o futuro.
+// Guardado por vetor do indicador e corte: copiar, filtrar e ordenar a série a cada constante sorteada era
+// 17% do tempo da evolução (27/11), e a resposta só depende do indicador e do corte.
+const faixas = new WeakMap();
 function percentis(serie, op, fim) {
-  const v = Array.from(indicador(serie, op).subarray(0, fim)).filter(Number.isFinite).sort((a, b) => a - b);
-  if (!v.length) return null;
-  return [v[Math.floor(v.length * 0.1)], v[Math.floor(v.length * 0.9)]];
+  const x = indicador(serie, op);
+  let porCorte = faixas.get(x);
+  if (!porCorte) faixas.set(x, (porCorte = new Map()));
+  if (porCorte.has(fim)) return porCorte.get(fim);
+  const r = faixaDe(x.subarray(0, fim));
+  porCorte.set(fim, r);
+  return r;
+}
+// Percentis 10 e 90 dos valores finitos. A ordenação nativa de Float64Array é ~5x mais rápida que a de Array
+// com comparador e põe os mesmos números nas mesmas posições; a única diferença possível é entre -0 e +0
+// (a nativa separa os dois, o comparador não), então se a resposta cair num zero vale o caminho antigo.
+export function faixaDe(x) {
+  const v = new Float64Array(x.length); let n = 0;
+  for (let i = 0; i < x.length; i++) if (Number.isFinite(x[i])) v[n++] = x[i];
+  if (!n) return null;
+  const o = v.subarray(0, n).sort(), r = [o[Math.floor(n * 0.1)], o[Math.floor(n * 0.9)]];
+  if (r[0] !== 0 && r[1] !== 0) return r;
+  const a = Array.from(x).filter(Number.isFinite).sort((p, q) => p - q);
+  return [a[Math.floor(a.length * 0.1)], a[Math.floor(a.length * 0.9)]];
 }
 
 export function sortearCondicao(A, serie, cfg) {
